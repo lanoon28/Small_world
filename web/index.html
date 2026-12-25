@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아오나미</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="stage" aria-label="아오나미 마을 지도"><div id="labels"></div></main>
+<header>
+  <p class="town">아오나미 <span lang="ja">青波</span></p>
+  <p id="clock">--:--</p>
+  <p id="date"></p>
+  <p id="sky"></p>
+  <p id="woe" role="status" hidden></p>
+  <p id="mind" hidden></p>
+</header>
+<section id="back" aria-label="돌아왔을 때 보는 소식" role="status" hidden></section>
+<div id="foot">
+  <section id="visit" aria-label="주민 모드" hidden></section>
+  <nav aria-label="시간 흐름과 주민 모드">
+    <button data-mode="live" aria-pressed="true">지금</button>
+    <button data-mode="preview" aria-pressed="false">하루 미리보기</button>
+    <button id="become" aria-pressed="false">주민 되기</button>
+    <select id="pace" aria-label="시간이 흐르는 속도"></select>
+  </nav>
+  <div id="radio" role="group" aria-label="라디오"></div>
+</div>
+<aside>
+  <div role="tablist" aria-label="보기">
+    <button role="tab" id="tab-people" aria-controls="people" aria-selected="true">주민</button>
+    <button role="tab" id="tab-paper" aria-controls="paper" aria-selected="false">신문<b id="fresh" role="img" aria-label="새 호" title="새 호" hidden></b></button>
+    <button role="tab" id="tab-atlas" aria-controls="atlas" aria-selected="false">세계</button>
+    <button role="tab" id="tab-eco" aria-controls="eco" aria-selected="false">생태</button>
+    <button role="tab" id="tab-economy" aria-controls="economy" aria-selected="false">경제</button>
+    <button role="tab" id="tab-log" aria-controls="log" aria-selected="false">기록</button>
+  </div>
+  <section role="tabpanel" id="people" aria-labelledby="tab-people"><ul id="list"></ul><div id="detail" hidden></div></section>
+  <section role="tabpanel" id="paper" aria-labelledby="tab-paper" hidden></section>
+  <section role="tabpanel" id="atlas" aria-labelledby="tab-atlas" hidden>
+    <div class="chips"><button id="show-land" aria-pressed="true">바깥땅</button><button id="show-lab" aria-pressed="false">평행세계</button></div>
+    <div id="land"></div><div id="lab" hidden></div>
+  </section>
+  <section role="tabpanel" id="eco" aria-labelledby="tab-eco" hidden></section>
+  <section role="tabpanel" id="economy" aria-labelledby="tab-economy" hidden></section>
+  <section role="tabpanel" id="log" aria-labelledby="tab-log" hidden>
+    <div class="chips" id="logs" role="group" aria-label="기록의 종류"><button data-log="events" aria-pressed="true">있었던 일</button><button data-log="saga" aria-pressed="false">이야기</button><button data-log="words" aria-pressed="false">도는 말과 모임</button></div>
+    <div id="words" hidden></div><div id="saga" hidden></div>
+    <label id="every"><input type="checkbox" id="all"> 오가는 움직임까지 모두 보기</label>
+    <ol id="events" class="events"></ol>
+  </section>
+</aside>
+<p id="notice" role="status" hidden></p>
+<script type="module" src="/client.js"></script>
+</body>
+</html>
