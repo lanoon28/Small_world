@@ -67,6 +67,15 @@ test('할 수 없는 목표만 돌려보내고, 이루지 못할 목표는 그�
   for (const bad of [plan({ place: 'gallery' }), plan({ kind: 'near', with: id }), plan({ kind: 'near', with: 'nobody' }), plan({ times: 0 }), plan({ cost: 5000 }), plan({ text: '' })]) assert.ok(refusePlan(w, id, bad), JSON.stringify(bad));
 });
 
+test('목표를 바꾸면 열흘은 다시 묻지 않는다', () => {
+  const w = createWorld('a', EPOCH), id = w.people[0]!.id, asked: number[] = []; applyInput(w, { kind: 'mind', on: true }, () => {});
+  while (w.tick < 40 * DAY) {
+    advance(w, 600, () => {});
+    for (const q of w.questions.filter((x) => x.kind === 'aim' && x.answer === null)) { if (q.who === id) asked.push(q.asked); applyInput(w, { kind: 'answer', id: q.id, option: 'new', reason: '', plan: plan({ times: 40 }) }, () => {}); }
+  }
+  assert.ok(asked.length >= 3); for (let i = 1; i < asked.length; i++) assert.ok(asked[i]! - asked[i - 1]! >= 10 * DAY, `${(asked[i]! - asked[i - 1]!) / DAY}일 만에 다시 물음`);
+});
+
 test('사람이 떠나면 목표와 빚도 정리되고, 옛 마을에는 빈 칸이 생긴다', () => {
   const { w } = runs[0]!, x = clone(w), p = x.people[0]!; removePerson({ w: x, t: now(x), emit: () => {} }, p, { seq: 1, how: 'left', age: 30 });
   const k = x.will; assert.equal(k.goals[p.id], undefined); assert.ok(!k.debts.some((d) => d.from === p.id || d.to === p.id)); assert.ok(Object.values(k.goals).every((g) => !g.helpers.includes(p.id))); assert.ok(k.parties.every((y) => y.host !== p.id && !y.yes.includes(p.id)));

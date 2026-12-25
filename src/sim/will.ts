@@ -108,6 +108,7 @@ function resolveAim(c: Context, q: Question): void {
   const x = q.plan, bond = x.with ? Math.round(bondOf(w, id, x.with)) : 0;
   k.own[id] = true;
   k.goals[id] = { ...x, id: ++k.count, at: t, seq: log(c, 'aimed', id, x.place === 'home' ? homeOf(w, id) : x.place, x.text, x.why, { ...(x.with ? { other: x.with } : {}), data: { kind: x.kind, cost: x.cost, times: x.times, thought: true } }), paid: x.cost === 0, done: 0, last: -1, helpers: [], from: bond };
+  k.next[id] = t + 10 * DAY; // 옛 목표를 접을 때 내일로 당겨진 것을 되돌린다
 }
 
 function end(c: Context, id: string, how: 'achieved' | 'dropped', reason: string, thought = false): number {

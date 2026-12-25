@@ -23,7 +23,7 @@ import { isBad, updateWeather, weatherName } from './weather.ts';
 export { now, type Person, type World, type WorldEvent } from './types.ts';
 
 /** 같은 저장본이 다른 결과를 낼 수 있는 규칙 변경을 할 때 올린다. */
-export const RULES_VERSION = 12;
+export const RULES_VERSION = 13;
 
 export function createWorld(seed: string, epoch: number): World {
   const w = {
