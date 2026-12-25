@@ -24,7 +24,7 @@ for (const seed of seeds) {
     }
   }
   const on = (e: WorldEvent) => Math.round((e.at - w.epoch) / 86400), list = (f: (e: WorldEvent) => boolean, say: (e: WorldEvent) => string) => log.filter(f).map((e) => `${say(e)}@${on(e)}`).join(' ') || '없음';
-  console.log(`## ${way} ${seed} 돈 어긋남 ${lost}, 주민 ${w.people.length}, 채소 ${Math.round(sum.price / days)}엔, 손님 카페 ${(sum.cafe / days).toFixed(1)} 빵집 ${(sum.bakery / days).toFixed(1)}, 값 바꿈 ${log.filter((e) => e.type === 'menu').length}, 근무 ${log.filter((e) => e.type === 'hours').length}, 자기 돈 ${log.filter((e) => e.type === 'invest').length}, 도움 ${log.filter((e) => e.type === 'aid').length}
+  console.log(`## ${way} ${seed} 돈 어긋남 ${lost}, 주민 ${w.people.length}, 채소 ${Math.round(sum.price / days)}(10원), 손님 카페 ${(sum.cafe / days).toFixed(1)} 빵집 ${(sum.bakery / days).toFixed(1)}, 값 바꿈 ${log.filter((e) => e.type === 'menu').length}, 근무 ${log.filter((e) => e.type === 'hours').length}, 자기 돈 ${log.filter((e) => e.type === 'invest').length}, 도움 ${log.filter((e) => e.type === 'aid').length}
   폐업 ${list((e) => e.type === 'shut', (e) => e.place)} | 다시 염 ${list((e) => e.type === 'built' && String(e.data!.project).startsWith('reopen'), (e) => e.place)}
   떠남 ${list((e) => e.type === 'left', (e) => `${byId[e.actor]!.name}(${e.reason.slice(0, 14)})`)} | 옴 ${list((e) => e.type === 'moved', (e) => byId[e.actor]!.name)}`);
 }

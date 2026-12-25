@@ -2,6 +2,7 @@
 import { describe, heads, nameOf, placeOf } from '../describe.ts';
 import * as josa from '../sim/josa.ts';
 import type { WorldEvent } from '../sim/types.ts';
+import { won } from '../sim/won.ts';
 
 export type Writing =
   | { kind: 'talk'; seq: number; at: number; model: string; who: string; other: string; body: { lines: { who: string; text: string }[]; mood: string; notes: Record<string, string> } }
@@ -32,9 +33,9 @@ export function toldBy(id: string, e: WorldEvent): string {
     case 'farewell': return mine ? `친하게 지내던 ${josa.i(other)} 마을을 떠나 역에서 배웅했다` : describe(e);
     case 'aid': return mine ? `집세를 못 낸 ${other}에게 돈을 보태 주었다` : `${josa.i(other)} 집세를 보태 주었다`;
     case 'invest': return `${place} 문을 닫지 않으려고 내 돈을 넣었다`;
-    case 'menu': return `${place} ${e.place === 'cafe' ? '식사' : '빵'} 값을 ${e.data?.before}엔에서 ${e.data?.price}엔으로 바꿨다. ${e.reason}`;
+    case 'menu': return `${place} ${e.place === 'cafe' ? '식사' : '빵'} 값을 ${won(Number(e.data?.before))}에서 ${won(Number(e.data?.price))}으로 바꿨다. ${e.reason}`;
     case 'ballot': if (e.data?.law) return `마을 회의에서 ‘${e.activity}’에 ${e.data.vote === 'yes' ? '찬성' : '반대'}했다. ${e.reason}`; return `마을 투표에서 ${josa.eul(e.activity)} 골랐다`;
-    case 'moved': return `아오나미로 이사 와 ${e.reason}`;
+    case 'moved': return `윤슬나루로 이사 와 ${e.reason}`;
     case 'choice': return `${e.activity}. ${e.reason}`;
     case 'confess': { const said = e.activity.replace(/말함$/, '말했다').replace(/물어봄$/, '물었다'); return mine ? `${other}에게 ${said}` : `${josa.i(other)} 나에게 ${said}`; }
     case 'couple': return `${josa.gwa(other)} ${e.activity === '연인이 됨' ? '연인이 되었다' : '천천히 만나 보기로 했다'}`;
@@ -53,14 +54,14 @@ export function toldBy(id: string, e: WorldEvent): string {
     case 'explored': return '아무도 가 보지 않은 곳으로 길을 나섰다';
     case 'found': return `${josa.eul(e.activity)} 처음 보고 돌아왔다. ${e.reason}`;
     case 'named': return `내가 찾아낸 곳에 ${josa.ira(e.activity)}는 이름을 붙였다`;
-    case 'settled': return `아오나미를 떠나 ${place}에서 살기 시작했다`;
+    case 'settled': return `윤슬나루를 떠나 ${place}에서 살기 시작했다`;
     case 'council': return `${place}에서 함께 할 일을 ${josa.ro(e.activity)} 정했다. ${e.reason}`;
     case 'raised': return `${place}에 ${josa.i(e.activity)} 생겼다`;
     case 'wrecked': return `${place}의 ${josa.i(e.activity)} 폭풍에 무너졌다`;
     case 'hunger': return `${place}에 먹을 것이 떨어져 배를 곯았다`;
     case 'joined': return `${josa.ro(place)} 이사 와 살기 시작했다`;
     case 'letter': return mine ? `${other}에게 편지를 썼다` : `바깥땅에 사는 ${josa.i(other)} 편지를 보내왔다. ${e.reason}`;
-    case 'returned': return `바깥땅에서 살다가 아오나미로 돌아왔다. ${e.reason}`;
+    case 'returned': return `바깥땅에서 살다가 윤슬나루로 돌아왔다. ${e.reason}`;
     case 'proposed': return `마을 회의에 안건을 냈다. ${e.activity}`;
     case 'lawed': return `내가 낸 안건이 마을 규칙이 되었다. ${e.activity}`;
     case 'rejected': return `내가 낸 안건이 부결되었다. ${e.activity}`;
@@ -74,7 +75,7 @@ export function toldBy(id: string, e: WorldEvent): string {
     case 'fed': return mine ? `${other}에게 먹을 것을 나누어 주었다. ${e.reason}` : `먹을 것이 없을 때 ${josa.i(nameOf(e.actor))} 나누어 주었다`;
     case 'doused': return `${place}에 난 불을 이웃들과 함께 껐다`;
     case 'burned': return `불이 나서 ${josa.i(String(e.data!.name))} 다 타 버렸다. ${e.reason}`;
-    case 'lost': return `불에 살림을 잃었다. ${Number(e.data!.cost).toLocaleString('ko-KR')}엔어치였다`;
+    case 'lost': return `불에 살림을 잃었다. ${won(Number(e.data!.cost))}어치였다`;
     case 'lodged': return mine ? `집을 잃은 ${josa.eul(other)} 우리 집에 들였다. ${e.reason}` : `집을 잃었을 때 ${josa.i(nameOf(e.actor))} 자기 집에 들여 주었다`;
     case 'turned': return mine ? `집을 잃은 ${josa.eul(other)} 들이지 못했다. ${e.reason}` : `집을 잃었을 때 ${josa.eun(nameOf(e.actor))} 함께 지내자는 말을 하지 않았다`;
     case 'rehomed': return '다시 지은 집으로 돌아왔다';
@@ -89,7 +90,7 @@ export function toldBy(id: string, e: WorldEvent): string {
     case 'dropped': return mine ? `목표를 내려놓았다. ${e.activity}` : `${josa.i(other)} 목표를 내려놓았다`;
     case 'gathering': return `${place}에서 모임을 열었다. ${e.activity}. ${Number(e.data?.n) > 1 ? `모두 ${e.data!.n}명이 왔다` : '아무도 오지 않았다'}`;
     case 'teamed': return mine ? `${other}의 목표를 돕기로 했다. ${e.activity}` : `${josa.i(other)} 내 목표를 도와주기로 했다`;
-    case 'lent': return mine ? `${other}에게 ${e.data?.given}엔을 빌려주었다` : `${other}에게 ${e.data?.given}엔을 빌렸다`;
+    case 'lent': return mine ? `${other}에게 ${won(Number(e.data?.given))}을 빌려주었다` : `${other}에게 ${won(Number(e.data?.given))}을 빌렸다`;
     case 'repaid': return mine ? `${other}에게 빌린 돈을 갚았다` : `${josa.i(other)} 빌린 돈을 갚았다`;
     case 'delayed': return mine ? `${other}에게 돈 갚는 날을 미뤄 달라고 했다` : `${josa.i(other)} 돈 갚는 날을 미뤘다. ${e.reason}`;
     case 'dodged': return mine ? `${other}에게 빌린 돈을 갚지 않기로 했다. ${e.reason}` : `${josa.i(other)} 빌린 돈을 갚지 않았다. ${e.reason}`;

@@ -59,11 +59,11 @@ test('저장본과 입력 기록으로 되살린 장면은 그날과 똑같다',
 });
 
 test('모델이 쓴 이야기에 없던 사람이나 숫자가 나오면 버린다', () => {
-  const t = sagaTask(['6월 24일 리쿠의 집. 집에 불이 남', '6월 30일 하루의 집. 리쿠가 68살로 세상을 떠남'], ['리쿠', '하루', '소라', '렌']), long = '리쿠의 집에 불이 나 모두 타 버렸다. 리쿠는 하루의 집에서 지내다가 68살로 세상을 떠났다. 빈자리가 남았다.';
-  assert.deepEqual(t.read({ title: '리쿠의 집에 난 불', text: long }), { title: '리쿠의 집에 난 불', text: long });
-  assert.equal(typeof t.read({ title: '리쿠의 집', text: long.replace('빈자리가', '열흘 뒤 빈자리가') }), 'string');
-  assert.equal(typeof t.read({ title: '소라의 불', text: long }), 'string'); assert.equal(typeof t.read({ title: '불', text: long }), 'string');
-  assert.equal(typeof t.read({ title: '리쿠의 집', text: long.replace('68', '70') }), 'string'); assert.equal(typeof t.read({ title: '리쿠의 집', text: long.replace('남았다.', '남았어요.') }), 'string');
+  const t = sagaTask(['6월 24일 창수의 집. 집에 불이 남', '6월 30일 민재의 집. 창수가 68살로 세상을 떠남'], ['창수', '민재', '순희', '태석']), long = '창수의 집에 불이 나 모두 타 버렸다. 창수는 민재의 집에서 지내다가 68살로 세상을 떠났다. 빈자리가 남았다.';
+  assert.deepEqual(t.read({ title: '창수의 집에 난 불', text: long }), { title: '창수의 집에 난 불', text: long });
+  assert.equal(typeof t.read({ title: '창수의 집', text: long.replace('빈자리가', '열흘 뒤 빈자리가') }), 'string');
+  assert.equal(typeof t.read({ title: '순희의 불', text: long }), 'string'); assert.equal(typeof t.read({ title: '불', text: long }), 'string');
+  assert.equal(typeof t.read({ title: '창수의 집', text: long.replace('68', '70') }), 'string'); assert.equal(typeof t.read({ title: '창수의 집', text: long.replace('남았다.', '남았어요.') }), 'string');
 });
 
 test('서버는 이야기를 엮어 주고 지난 장면을 끝까지 다시 보여 준다', { timeout: 60000 }, async () => {

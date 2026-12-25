@@ -54,7 +54,7 @@ export const bondOf = (w: World, a: string, b: string): number => w.bonds[bondKe
 
 // ── 지금의 그 사람 ──
 const SCHOOL: Block[] = [{ place: 'library', start: 9.5, end: 14, activity: '공부', reason: '마을 아이들은 도서관에서 배운다' }];
-const HARBOR: Block[] = [{ place: 'harbor', start: 9, end: 16, activity: '어협 일', reason: '맡은 자리가 없어 어협에서 일한다' }];
+const HARBOR: Block[] = [{ place: 'harbor', start: 9, end: 16, activity: '수협 일', reason: '맡은 자리가 없어 수협에서 일한다' }];
 type Shape = Partial<Resident>;
 const none: Shape = { blocks: [], wage: 0, off: 0, freelance: undefined, staffMeal: undefined, overtime: undefined };
 function shapeOf(w: World, id: string, role: string): [string, Shape] {
@@ -65,10 +65,10 @@ function shapeOf(w: World, id: string, role: string): [string, Shape] {
   if (age < ADULT) return ['teen', { ...none, job: '학생', blocks: SCHOOL, wake: 7.5, sleep: 8 }];
   if (post) {
     const { job, off, blocks, wage, wake, sleep, freelance, staffMeal, overtime } = post, idle = jobless(w, id) ? (w.market.side[id]?.hired ? 'side' : 'none') : '';
-    return [`post${idle}`, { job, off, blocks, wage, wake, sleep, freelance, staffMeal, overtime, ...(idle ? { job: idle === 'side' ? '어협 일꾼' : '일자리를 찾는 사람', blocks: [], staffMeal: false, overtime: undefined } : {}) }];
+    return [`post${idle}`, { job, off, blocks, wage, wake, sleep, freelance, staffMeal, overtime, ...(idle ? { job: idle === 'side' ? '수협 일꾼' : '일자리를 찾는 사람', blocks: [], staffMeal: false, overtime: undefined } : {}) }];
   }
   const old = w.kin?.retired[id];
-  return old ? [`old${old}`, { ...none, job: `은퇴한 ${old}`, wake: 7, sleep: 7.5 }] : ['free', { ...none, job: '어협 일꾼', blocks: HARBOR, wage: 900, wake: 7.5, sleep: 7.5 }];
+  return old ? [`old${old}`, { ...none, job: `은퇴한 ${old}`, wake: 7, sleep: 7.5 }] : ['free', { ...none, job: '수협 일꾼', blocks: HARBOR, wage: 900, wake: 7.5, sleep: 7.5 }];
 }
 const made = new Map<string, { base: Resident; r: Resident }>();
 /** 지금의 집과 일까지 합친 그 사람 */

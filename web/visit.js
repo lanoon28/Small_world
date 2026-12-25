@@ -2,7 +2,7 @@
 import { interior } from '/art.js';
 export function visitor({ make, $, map, people, placeName, personName, notice, get, sky, onStart, onStop }) {
   let state = null, active = false, talking = null, lines = [], drawn = '', waiting = false;
-  const bar = $('visit'), yen = (n) => `${n.toLocaleString('ko-KR')}엔`, BAG = { fish: '생선', veg: '채소', flower: '꽃' };
+  const bar = $('visit'), won = (n) => `${(Math.round(n) * 10).toLocaleString('ko-KR')}원`, BAG = { fish: '생선', veg: '채소', flower: '꽃' };
   let quiet = 0;
   async function send(body) {
     try {
@@ -31,14 +31,14 @@ export function visitor({ make, $, map, people, placeName, personName, notice, g
     if (key === drawn) { const p = bar.querySelector('.left'); if (p) p.textContent = `${Math.ceil(left / 60)}분 남음`; return; }
     drawn = key;
     const typed = bar.querySelector('.say input')?.value ?? '', focused = document.activeElement?.closest?.('.say');
-    const top = make('div', 'row'); top.append(make('strong', '', g.name), make('span', 'dim', [yen(g.money), ...Object.entries(BAG).filter(([k]) => g.bag[k]).map(([k, v]) => `${v} ${g.bag[k]}`)].join(', ')));
+    const top = make('div', 'row'); top.append(make('strong', '', g.name), make('span', 'dim', [won(g.money), ...Object.entries(BAG).filter(([k]) => g.bag[k]).map(([k, v]) => `${v} ${g.bag[k]}`)].join(', ')));
     const out = [top, make('p', 'dim', g.leaving ? '집으로 돌아가는 중' : g.moving ? `${g.to ? `${placeName(g.to)} 쪽으로 ` : ''}걷는 중` : g.place ? placeName(g.place) : '길 위')];
     if (g.inside) { const b = map.buildings.find((x) => x.id === g.place); out.push(interior(b, { ...sky(), crowd: who(g.place), items: g.place === 'empty-1' ? g.home : [] })); }
     if (g.act) { const p = make('p', '', `${g.act.label} `); p.append(make('span', 'left dim', `${Math.ceil(left / 60)}분 남음`)); out.push(p); }
     else if (g.acts.length || g.goods.length) {
       const box = make('div', 'acts');
       for (const a of g.acts) box.append(button(a.label, () => send({ do: 'act', id: a.id }), a.why));
-      for (const x of g.goods) box.append(button(`${x.name} ${yen(x.cost)}`, () => send({ do: 'buy', id: x.id }), g.money < x.cost ? '돈이 모자라다' : null));
+      for (const x of g.goods) box.append(button(`${x.name} ${won(x.cost)}`, () => send({ do: 'buy', id: x.id }), g.money < x.cost ? '돈이 모자라다' : null));
       out.push(box);
       const why = g.acts.find((a) => a.why); if (why) out.push(make('p', 'dim small', `${why.label}: ${why.why}`));
     }

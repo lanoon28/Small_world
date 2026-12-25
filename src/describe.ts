@@ -6,6 +6,7 @@ import { byId } from './sim/residents.ts';
 import { ageOf, homeOf, info, self, SHOPS, spouseOf } from './sim/roles.ts';
 import type { WeatherKind, World, WorldEvent } from './sim/types.ts';
 import { weatherName } from './sim/weather.ts';
+import { won } from './sim/won.ts';
 
 const KIND: Record<string, string> = { b: '나비', r: '토끼', f: '여우' };
 /** 주민, 종, 동물 번호(r12 → 토끼 12번)의 이름 */
@@ -48,7 +49,6 @@ const count = (n: number): string => (n ? `${COUNT[n] ?? n}${COUNT[n] ? ' ' : ''
 export const heads = (n: number): string => `${NUM[n] ?? n}${NUM[n] ? ' ' : ''}마리`;
 /** 집은 지금 사는 사람의 이름으로 부른다 */
 export const placeOf = (id: string): string => (id.startsWith('home-') && ages[owner[id] ?? ''] !== undefined ? `${nameOf(owner[id]!)}의 집` : places[id]?.name ?? lands[id] ?? '');
-export const yen = (n: number): string => `${n.toLocaleString('ko-KR')}엔`;
 export const clock = (unix: number): string => new Date((unix + 32400) * 1000).toISOString().slice(11, 16);
 
 /** 사건 한 줄 설명. 이유는 따로 보여 준다. */
@@ -60,10 +60,10 @@ export function describe(e: WorldEvent): string {
     case 'arrive': return `${who}, ${place}에서 ${e.activity}`;
     case 'activity': return `${who}, ${e.activity}`;
     case 'deliver': return `${who}, ${place}에 우편물을 전함`;
-    case 'paid': return `${who}, ${e.activity} ${d.hours}시간에 ${yen(Number(d.pay))} 벎`;
+    case 'paid': return `${who}, ${e.activity} ${d.hours}시간에 ${won(Number(d.pay))} 벎`;
     case 'meal': return `${who}, 일터에서 식사`;
-    case 'bought': return `${who}, ${josa.eul(e.activity)} ${yen(Number(d.cost))}에 삼`;
-    case 'rent': return `${who}, 집세와 공과금 ${yen(Number(d.cost))} 냄`;
+    case 'bought': return `${who}, ${josa.eul(e.activity)} ${won(Number(d.cost))}에 삼`;
+    case 'rent': return `${who}, 집세와 공과금 ${won(Number(d.cost))} 냄`;
     case 'talk': return d.first ? `${pair}, ${place}에서 처음 말을 나눔` : `${pair}, ${place}에서 이야기를 나눔`;
     case 'promise': {
       const when = new Date((Number(d.when) + 32400) * 1000);
@@ -82,7 +82,7 @@ export function describe(e: WorldEvent): string {
     case 'born': return `${e.activity} ${e.actor.slice(1)}번, ${e.actor[0] === 'b' ? '날개를 폄' : '태어남'}`;
     case 'died': return `${e.activity} ${e.actor.slice(1)}번, ${d.days}일을 살고 죽음`;
     case 'species': return `새로운 종, ${josa.i(String(d.name))} 갈라져 나옴`;
-    case 'extinct': return `${josa.i(d.name ? String(d.name) : who)} 아오나미에서 사라짐`;
+    case 'extinct': return `${josa.i(d.name ? String(d.name) : who)} 윤슬나루에서 사라짐`;
     case 'variant': return `처음 보는 ${josa.i(e.activity)} 태어남`;
     case 'census': return `생태 관측, 꽃 ${d.flower}포기, 나비 ${d.butterfly}마리, 토끼 ${d.rabbit}마리, 여우 ${d.fox}마리`;
     case 'drought': return e.activity;
@@ -91,25 +91,25 @@ export function describe(e: WorldEvent): string {
     case 'raid': return `${who}, 밭의 싹을 뜯던 토끼 ${heads(Number(d.n))}를 쫓아냄`;
     case 'harvest': return `${who}, 채소 ${d.n}묶음을 거둠`;
     case 'damage': return `토끼가 하루에 밭작물 ${d.n}묶음을 뜯어 먹음`;
-    case 'price': return `채소값 한 묶음에 ${yen(Number(d.price))}, ${Math.abs(Number(d.percent))}% ${Number(d.percent) > 0 ? '오름' : '내림'}`;
-    case 'menu': return `${place}, ${e.actor === 'cafe' ? '식사' : '빵'} 값을 ${josa.ro(yen(Number(d.price)))} ${e.activity === '값 올림' ? '올림' : '내림'}`;
+    case 'price': return `채소값 한 묶음에 ${won(Number(d.price))}, ${Math.abs(Number(d.percent))}% ${Number(d.percent) > 0 ? '오름' : '내림'}`;
+    case 'menu': return `${place}, ${e.actor === 'cafe' ? '식사' : '빵'} 값을 ${josa.ro(won(Number(d.price)))} ${e.activity === '값 올림' ? '올림' : '내림'}`;
     case 'hours': return `${who}, ${place} ${josa.i(e.activity.split(' ')[0]!)} ${e.activity.split(' ')[1]}`;
     case 'hired': return `${who}, ${e.activity}`;
-    case 'visitors': return `${place}에 바깥 손님 ${d.n}명, ${yen(Number(d.income))}`;
-    case 'market': return `장부 정리, 채소 한 묶음 ${yen(Number(d.price))}, 창고에 ${d.stock}묶음`;
-    case 'grant': return `마을 금고에 현 보조금 ${josa.i(yen(Number(d.income)))} 들어옴`;
+    case 'visitors': return `${place}에 바깥 손님 ${d.n}명, ${won(Number(d.income))}`;
+    case 'market': return `장부 정리, 채소 한 묶음 ${won(Number(d.price))}, 창고에 ${d.stock}묶음`;
+    case 'grant': return `마을 금고에 군 보조금 ${josa.i(won(Number(d.income)))} 들어옴`;
     case 'vote': return `주민 투표, ${String(d.project).startsWith('reopen-') ? `${josa.eul(place)} 다시 열기로` : d.project === 'share' ? `${josa.eul(e.activity)} 나누기로` : d.project === 'bulbs' ? '마을에 꽃을 심기로' : `${josa.eul(e.activity)} 짓기로`} 함`;
     case 'started': return String(d.project).startsWith('reopen-') ? `${who}, 빈 ${josa.eul(place)} 고치기 시작함` : d.project === 'bulbs' ? `${who}, 꽃 심는 일을 맡음` : `${who}, ${e.activity} 공사를 맡음`;
     case 'built': return String(d.project).startsWith('reopen-') ? `${josa.i(place)} 다시 문을 엶` : d.project === 'bulbs' ? '마을 꽃 심기를 마침' : `${josa.i(e.activity)} 다 지어짐`;
     case 'ruined': return `${josa.i(e.activity)} 폭풍에 무너짐`;
-    case 'share': return `${who}, 마을 살림 지원금 ${yen(Number(d.pay))} 받음`;
+    case 'share': return `${who}, 마을 살림 지원금 ${won(Number(d.pay))} 받음`;
     case 'picture': return `${who}, ${place}에서 ${josa.eul(e.activity)} 남김`;
     case 'chat': return `${josa.i(who)} ${other}에게 말을 건넴`;
     case 'gift': return `${josa.i(who)} ${other}에게 ${josa.eul(e.activity)} 건넴`;
     case 'did': return `${who}, ${e.activity}`;
     case 'shut': return `${josa.i(place)} 문을 아주 닫음`;
-    case 'invest': return `${who}, ${place} 살림에 자기 돈 ${josa.eul(yen(Number(d.put)))} 넣음`;
-    case 'aid': return `${josa.i(who)} ${other}에게 ${josa.eul(yen(Number(d.given)))} 보태 줌`;
+    case 'invest': return `${who}, ${place} 살림에 자기 돈 ${josa.eul(won(Number(d.put)))} 넣음`;
+    case 'aid': return `${josa.i(who)} ${other}에게 ${josa.eul(won(Number(d.given)))} 보태 줌`;
     case 'confess': return `${josa.i(who)} ${other}에게 ${e.activity}`;
     case 'couple': return `${pair}, ${e.activity}`;
     case 'refused': return d.propose ? `${josa.i(who)} ${other}에게 결혼은 아직이라고 말함` : `${josa.i(who)} ${other}의 마음을 받아들이지 않음`;
@@ -128,8 +128,8 @@ export function describe(e: WorldEvent): string {
     case 'passed': return `${josa.i(who)} ${d.age}살로 세상을 떠남`;
     case 'mourn': return `${who}, ${other}의 소식을 듣고 슬퍼함`;
     case 'funeral': return `${who}의 장례, ${count(Number(d.n))}이 함께함`;
-    case 'pension': return `${who}, 연금 ${yen(Number(d.pay))} 받음`;
-    case 'left': return `${josa.i(who)} 아오나미를 떠남`;
+    case 'pension': return `${who}, 연금 ${won(Number(d.pay))} 받음`;
+    case 'left': return `${josa.i(who)} 윤슬나루를 떠남`;
     case 'farewell': return `${josa.i(who)} 떠나는 ${josa.eul(other)} 배웅함`;
     case 'ballot': if (d.law) return `${who}, ‘${e.activity}’에 ${d.vote === 'yes' ? '찬성' : '반대'}함`; return `${who}, 투표지에 ${josa.eul(e.activity)} 적음`;
     case 'explored': return `${who}, 아무도 가 보지 않은 ${bearing(Number(d.x), Number(d.y))}으로 길을 나섬`;
@@ -144,14 +144,14 @@ export function describe(e: WorldEvent): string {
     case 'shipment': return `${place}에서 먹을 것 ${d.n}묶음을 보내옴`;
     case 'letter': return `${other}에게 ${who}의 편지가 옴`;
     case 'deserted': return `${josa.i(place)} 빈 마을이 됨`;
-    case 'returned': return `${who}, 아오나미로 돌아옴`;
+    case 'returned': return `${who}, 윤슬나루로 돌아옴`;
     case 'proposed': return `${josa.i(who)} ${d.repeal ? '규칙을 없애자고 함' : '안건을 냄'}. ${e.activity}`;
     case 'lawed': return `새 규칙이 정해짐. ${e.activity}. ${d.terms}`;
     case 'rejected': return `안건이 부결됨. ${e.activity}${d.repeal ? ' 없애기' : ''}`;
     case 'repealed': return `규칙이 없어짐. ${e.activity}`;
-    case 'taxed': return `${e.activity}, 마을 금고로 ${yen(Number(d.income))} 걷힘`;
-    case 'doled': return Number(d.n) ? `${e.activity}, ${d.n}명에게 모두 ${yen(Number(d.given))} 나눔` : `${e.activity}, 금고가 비어 나누지 못함`;
-    case 'fined': return `${who}, ‘${e.activity}’ 규칙을 어김${d.fine ? `. 벌금 ${yen(Number(d.fine))}` : ''}`;
+    case 'taxed': return `${e.activity}, 마을 금고로 ${won(Number(d.income))} 걷힘`;
+    case 'doled': return Number(d.n) ? `${e.activity}, ${d.n}명에게 모두 ${won(Number(d.given))} 나눔` : `${e.activity}, 금고가 비어 나누지 못함`;
+    case 'fined': return `${who}, ‘${e.activity}’ 규칙을 어김${d.fine ? `. 벌금 ${won(Number(d.fine))}` : ''}`;
     case 'erected': return `${place}에 ${josa.i(`‘${e.activity}’`)} 세워짐`;
     case 'custom': return `${place}에 풍습이 생김. ${e.activity}`;
     case 'plague': return `마을에 ${josa.i(e.activity)} 돌기 시작함. ${d.n}명이 앓아누움`;
@@ -164,7 +164,7 @@ export function describe(e: WorldEvent): string {
     case 'fire': return `${place}에 불이 남`;
     case 'doused': return `${d.name}의 불을 끔`.replace('의 집의', '의 집') + (Number(d.n) ? `. ${d.n}명이 물을 나름` : '');
     case 'burned': return `${josa.i(String(d.name))} 다 타 버림`;
-    case 'lost': return `${who}, 불에 살림 ${yen(Number(d.cost))}어치를 잃음`;
+    case 'lost': return `${who}, 불에 살림 ${won(Number(d.cost))}어치를 잃음`;
     case 'lodged': return `${josa.i(who)} 집을 잃은 ${josa.eul(nameOf(e.other!))} 들임`;
     case 'turned': return `${josa.i(who)} ${nameOf(e.other!)}에게 함께 지내자고 하지 못함`;
     case 'rehomed': return `${josa.i(who)} 다시 지은 집으로 돌아감`;
@@ -180,10 +180,10 @@ export function describe(e: WorldEvent): string {
     case 'dropped': return `${who}, 목표를 내려놓음. ${e.activity}`;
     case 'gathering': return d.town ? `마을 모임이 ${place}에서 열림. ${e.activity}. ${d.n}명이 모임` : `${who}의 모임이 ${place}에서 열림. ${e.activity}. ${Number(d.n) > 1 ? `모두 ${d.n}명이 모임` : '아무도 오지 않음'}`;
     case 'teamed': return `${josa.i(who)} ${other}의 목표를 돕기로 함. ${e.activity}`;
-    case 'lent': return `${josa.i(who)} ${other}에게 ${josa.eul(yen(Number(d.given)))} 빌려줌`;
-    case 'repaid': return `${josa.i(who)} ${other}에게 빌린 ${josa.eul(yen(Number(d.given)))} 갚음`;
+    case 'lent': return `${josa.i(who)} ${other}에게 ${josa.eul(won(Number(d.given)))} 빌려줌`;
+    case 'repaid': return `${josa.i(who)} ${other}에게 빌린 ${josa.eul(won(Number(d.given)))} 갚음`;
     case 'delayed': return `${josa.i(who)} ${other}에게 돈 갚는 날을 미뤄 달라고 함`;
-    case 'dodged': return `${josa.i(who)} ${other}에게 빌린 ${josa.eul(yen(Number(d.amount)))} 갚지 않기로 함`;
+    case 'dodged': return `${josa.i(who)} ${other}에게 빌린 ${josa.eul(won(Number(d.amount)))} 갚지 않기로 함`;
     case 'rumor': return d.warn ? `${josa.i(who)} ${other}에게 본인 이야기가 돈다고 귀띔함` : `${josa.i(who)} ${other}에게 ${d.about === e.other ? '바로 그 사람' : nameOf(String(d.about))} 이야기를 함. “${e.activity}”`;
     case 'cleared': return other ? `${josa.i(who)} ${other}에게 소문을 따짐` : `${josa.i(who)} 자기 소문을 바로잡음`;
     case 'flood': return '강물이 넘쳐 밭이 물에 잠김';

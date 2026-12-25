@@ -127,7 +127,7 @@ function catchUp(): void {
 /** 하루에도 수십 번 일어나는 자연의 일은 처음 화면의 기록에서 뺀다 */
 /** 지금 겪고 있는 시련. 아직 아무도 모르는 병은 보내지 않는다 */
 function woeNow(w: World) {
-  const x = w.woe, g = x.plague?.known ? x.plague : null, name = (id: string) => (id === 'home' ? '아오나미' : w.land.found.find((r) => r.id === id)?.name ?? '');
+  const x = w.woe, g = x.plague?.known ? x.plague : null, name = (id: string) => (id === 'home' ? '윤슬나루' : w.land.found.find((r) => r.id === id)?.name ?? '');
   return { plague: g && { name: g.name, ill: Object.values(g.carry).filter((y) => y.down).length, dead: g.dead }, blight: x.blight?.name ?? null, fire: x.fire && { place: x.fire.place, name: whose(w, x.fire.place) }, burnt: x.burnt.map((b) => b.id), feuds: x.feuds.filter((f) => f.open).map((f) => [name(f.a), name(f.b)]) };
 }
 const HUSH = new Set(['born', 'died', 'census', 'market', 'ballot']);
@@ -575,7 +575,7 @@ server.listen(PORT, '127.0.0.1', () => {
     void think();
   } else take({ kind: 'mind', on: false });
   fresh = [];
-  console.log(`아오나미 → http://localhost:${PORT}`);
+  console.log(`윤슬나루 → http://localhost:${PORT}`);
 
   stayAwake();
   // 15초마다 재고, 5분마다 그 사이의 가장 큰 값을 적는다. 모델은 잠깐만 올라오므로 순간값만 적으면 놓친다.

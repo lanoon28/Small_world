@@ -1,5 +1,4 @@
 // 주민이 스스로 만드는 규칙과 풍습. 이름과 까닭과 숫자는 주민이 쓰고, 마을은 가진 돈과 시간 안에서 그대로 시행한다.
-import { won } from './decisions.ts';
 import { draw, vegPrice, type Shop } from './economy.ts';
 import * as josa from './josa.ts';
 import type { Region } from './land.ts';
@@ -10,6 +9,7 @@ import { adults, ageOf, away, childrenOf, grown, homeOf, info, self, SHOPS } fro
 import { civilDay, DAY, HOUR, midnightOf, secondOfDay, weekday } from './time.ts';
 import { placeName, spots } from './will.ts';
 import { log, type Context, type Person, type Question, type World } from './types.ts';
+import { won } from './won.ts';
 
 export const DAYS = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
 /** 규칙이 실제로 하는 일. 숫자는 모두 주민이 정한다 */

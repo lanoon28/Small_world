@@ -15,6 +15,7 @@ import { ask, has } from './ollama.ts';
 import { refuseCustom, refuseMotion, type Motion } from '../sim/laws.ts';
 import { factsOf, weave } from '../saga.ts';
 import { aimTask, choiceTask, customTask, diaryTask, motionTask, pactTask, sagaTask, termsTask, replyTask, talkTask, type Talk, type Task } from './prompts.ts';
+import { won } from '../sim/won.ts';
 
 /** plain은 이름이 나와도 소문으로 치지 않을 사람. 무엇을 보았다는 소식뿐이다 */
 type Topic = { plain?: string; text: string; about: string | null; origin: number | null; rumor: number | null };
@@ -162,8 +163,8 @@ export class Mind {
   /** 지금 마음에 둔 일과 형편. 부탁도 거절도 여기서 나온다 */
   private heart(who: string, other: string): string[] {
     const w = this.host.world(), k = w.will, p = w.people.find((x) => x.id === who), g = k.goals[who], debt = k.debts.find((d) => bondKey(d.from, d.to) === bondKey(who, other));
-    return [...(g ? [`목표: ${g.text}. ${progress(w, who)}${g.helpers.includes(other) ? `. ${josa.i(nameOf(other))} 돕고 있다` : ''}`] : []), ...(debt ? [debt.to === who ? `${nameOf(other)}에게 ${debt.amount}엔을 빌리고 아직 갚지 못했다` : `${nameOf(other)}에게 ${debt.amount}엔을 빌려주고 받지 못했다`] : []),
-      ...(p && p.money < 30000 && (ageNow(who) ?? 20) >= 18 ? [`지갑에 ${p.money.toLocaleString('ko-KR')}엔뿐이라 이번 주 집세가 걱정이다`] : [])];
+    return [...(g ? [`목표: ${g.text}. ${progress(w, who)}${g.helpers.includes(other) ? `. ${josa.i(nameOf(other))} 돕고 있다` : ''}`] : []), ...(debt ? [debt.to === who ? `${nameOf(other)}에게 ${won(debt.amount)}을 빌리고 아직 갚지 못했다` : `${nameOf(other)}에게 ${won(debt.amount)}을 빌려주고 받지 못했다`] : []),
+      ...(p && p.money < 30000 && (ageNow(who) ?? 20) >= 18 ? [`지갑에 ${won(p.money)}뿐이라 이번 주 집세가 걱정이다`] : [])];
   }
 
   sceneOf(e: WorldEvent) {

@@ -468,7 +468,7 @@ const placeName = (id) => {
 const shutAt = (id) => live?.shop.shut[id] != null;
 let guest = null;
 const personName = (id) => (id === 'you' ? guest?.name ?? '나그네' : cast.get(id)?.name ?? id);
-const yen = (n) => `${n.toLocaleString('ko-KR')}엔`;
+const won = (n) => `${(Math.round(n) * 10).toLocaleString('ko-KR')}원`; // 마을은 10원 단위로 셈한다
 /** 받침에 맞는 '로/으로' */
 const toward = (word) => { const k = (word.charCodeAt(word.length - 1) - 0xac00) % 28; return word + (k === 0 || k === 8 ? '로' : '으로'); };
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -600,8 +600,8 @@ function updateDetail() {
   p.needs.forEach((n, i) => { parts.bars[i].style.width = `${n}%`; parts.bars[i].className = n >= 70 ? 'high' : ''; });
   showAim(p);
   const saved = Math.max(0, p.money - p.rent);
-  parts.wish.textContent = `${p.wish.kind === 'goal' ? '목표를 위한 ' : ''}${p.wish.item} ${yen(p.wish.cost)} 중 ${yen(Math.min(saved, p.wish.cost))}`;
-  parts.purse.textContent = `지갑에 ${yen(p.money)}. 집세 ${yen(p.rent)}은 남겨 둔다.`;
+  parts.wish.textContent = `${p.wish.kind === 'goal' ? '목표를 위한 ' : ''}${p.wish.item} ${won(p.wish.cost)} 중 ${won(Math.min(saved, p.wish.cost))}`;
+  parts.purse.textContent = `지갑에 ${won(p.money)}. 집세 ${won(p.rent)}은 남겨 둔다.`;
   parts.fill.style.width = `${Math.min(100, (saved / p.wish.cost) * 100)}%`;
   const rows = (box, items, none) => {
     const key = JSON.stringify(items);
@@ -617,7 +617,7 @@ function showAim(p) {
   const key = JSON.stringify([p.aim, p.past, p.skills, p.debts]); if (parts.aim.dataset.key === key) return; parts.aim.dataset.key = key;
   const line = (a, b) => { const d = make('div', 'row'); d.append(make('span', '', a), make('span', 'dim', b)); return d; }, g = p.aim;
   parts.aim.replaceChildren(...(g ? [make('p', 'goal', g.text), make('p', 'dim', [g.why && `“${g.why}”`, `${g.state}.`, g.kind !== 'near' && g.kind !== 'get' && `${g.how}.`, g.helpers.length && `${g.helpers.map(personName).join(', ')}의 도움을 받는 중.`].filter(Boolean).join(' '))] : [make('p', 'dim', p.age < 13 ? '열세 살이 되면 스스로 목표를 세웁니다.' : '아직 마음에 둔 목표가 없습니다. 저녁에 스스로 정합니다.')]),
-    ...(p.skills.length ? [line('익힌 것', p.skills.join(', '))] : []), ...p.past.map((x) => line(x.text, x.how === 'achieved' ? '이룸' : '내려놓음')), ...p.debts.map((d) => line(d.mine ? `${personName(d.with)}에게 빌린 돈` : `${personName(d.with)}에게 빌려준 돈`, `${yen(d.amount)}, ${local_day(d.due)}까지`)));
+    ...(p.skills.length ? [line('익힌 것', p.skills.join(', '))] : []), ...p.past.map((x) => line(x.text, x.how === 'achieved' ? '이룸' : '내려놓음')), ...p.debts.map((d) => line(d.mine ? `${personName(d.with)}에게 빌린 돈` : `${personName(d.with)}에게 빌려준 돈`, `${won(d.amount)}, ${local_day(d.due)}까지`)));
 }
 const local_day = (unix) => { const n = Math.floor((unix + 32400) / 86400) - Math.floor((clock + 32400) / 86400); return n === 0 ? '오늘' : n === 1 ? '내일' : `${local_date(unix).getUTCDate()}일`; };
 
@@ -690,13 +690,13 @@ async function showPaper(paper) {
   const box = $('paper');
   box.scrollTop = 0;
   if (!paper) {
-    box.replaceChildren(make('h2', '', '아오나미 일보'), make('p', 'meta', '첫 신문은 다음 아침 6시에 나옵니다.'));
+    box.replaceChildren(make('h2', '', '윤슬나루 일보'), make('p', 'meta', '첫 신문은 다음 아침 6시에 나옵니다.'));
     return;
   }
   localStorage.setItem('read-paper', String(Math.max(readIssue(), paper.day)));
   $('fresh').hidden = !newest || newest.day <= readIssue();
   const d = local_date(paper.at);
-  box.replaceChildren(make('h2', '', '아오나미 일보'),
+  box.replaceChildren(make('h2', '', '윤슬나루 일보'),
     make('p', 'meta', `제${paper.issue}호, ${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${'일월화수목금토'[d.getUTCDay()]}요일, 주민 ${paper.population}명`));
   if (paper.photo) {
     const f = make('figure'), s = paper.photo, t = local_date(s.at);

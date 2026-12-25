@@ -4,7 +4,7 @@ import { log, type Context, type WeatherKind } from './types.ts';
 
 export const weatherName: Record<WeatherKind, string> = { clear: '맑음', cloudy: '흐림', rain: '비', snow: '눈', storm: '폭풍' };
 
-// 월별 평균 기온(가나가와 해안 수준)과 하루 중 변화
+// 월별 평균 기온(제주와 남해안 수준)과 하루 중 변화
 const BASE = [6, 6, 9, 14, 19, 22, 26, 27, 24, 18, 13, 8];
 const DAILY = [-2, -3, -3, 0, 3, 3, 1, -1];
 const RAINY = [0.12, 0.14, 0.22, 0.22, 0.22, 0.38, 0.24, 0.2, 0.32, 0.26, 0.16, 0.1];

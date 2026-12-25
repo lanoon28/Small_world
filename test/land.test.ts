@@ -38,7 +38,7 @@ function settlers(seed: string, days: number) {
       give({ kind: 'answer', id: q.id, option: ['settle', 'explore'].includes(q.kind) ? q.options[Math.floor(random(rng, seed, 'way') * q.options.length)]!.id : q.fallback, reason: '그러고 싶어서' });
     }
     if (i % 288) continue;
-    if (wealth(w) !== whole) { bad.push(`${i / 288}일 ${wealth(w) - whole}엔`); whole = wealth(w); }
+    if (wealth(w) !== whole) { bad.push(`${i / 288}일 ${wealth(w) - whole}(10원)`); whole = wealth(w); }
     const ids = [...w.people, ...w.land.found.flatMap((r) => r.people)].map((p) => p.id);
     if (new Set(ids).size !== ids.length) bad.push('한 사람이 두 곳에 있음');
     for (const r of w.land.found) { if (r.food < 0 || r.wood < 0 || r.trees < 0 || r.trees > 100) bad.push(`${r.name} 셈이 어긋남`); if (r.people.length && !r.people.some((s) => grown(w, s.id))) bad.push('아이만 남은 정착지'); }

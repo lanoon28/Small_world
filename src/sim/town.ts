@@ -14,6 +14,7 @@ import { adults, ageOf, CREW, grown, holder, homeOf, info, roleOf, self, SHOPS }
 import { DAY, civilDay, HOUR, secondOfDay, weekday } from './time.ts';
 import { bondKey, log, type Context, type Person, type Question, type World } from './types.ts';
 import { isBad } from './weather.ts';
+import { won } from './won.ts';
 
 export type Project = {
   id: string; name: string; cost: number;
@@ -47,7 +48,7 @@ export const projects: Project[] = [
   { id: 'ferry', name: '나루와 뱃길', cost: 520000, hours: 32, site: 'pier', done: '작은 섬에 배가 다닌다' },
   { id: 'garden', name: '마을 텃밭', cost: 260000, hours: 20, site: 'garden', needs: 'bridge', done: '강 건너에서도 채소를 기른다' },
   { id: 'bath', name: '목욕탕', cost: 560000, hours: 44, site: 'lot-bath', needs: 'bridge', done: '피로를 풀 곳이 생겼다' },
-  { id: 'gallery', name: '전시관', cost: 420000, hours: 36, site: 'lot-gallery', needs: 'bridge', done: '나나의 사진과 유나의 그림이 걸린다' },
+  { id: 'gallery', name: '전시관', cost: 420000, hours: 36, site: 'lot-gallery', needs: 'bridge', done: '나래의 사진과 유나의 그림이 걸린다' },
   { id: 'share', name: '살림 지원금', cost: 480000, hours: 0, site: 'plaza', done: '남은 돈을 고르게 나누었다', again: true },
   { id: 'bulbs', name: '꽃 심기', cost: 120000, hours: 4, site: 'flowers', done: '마을 곳곳에 꽃 서른 포기를 심었다', again: true },
   { id: 'reopen-cafe', name: '카페 다시 열기', cost: 300000, hours: 12, site: 'cafe', done: '카페에 다시 불이 켜졌다', again: true },
@@ -105,8 +106,8 @@ export function openPoll(c: Context): void {
       options: list.map((x) => ({ id: x.id, label: `${x.name}. ${x.id.startsWith('home-') ? '새 이웃이 한 사람 늘 수 있다' : x.id.startsWith('mend-') ? `불에 집을 잃은 ${(w.woe.burnt.find((b) => b.id === x.id.slice(5))?.who ?? []).map((id) => info(w, id).name).join(', ') || '이웃'}의 집을 다시 세운다` : PITCH[x.id]}` })),
       facts: [
         '마을 회의에서 다음에 할 일 하나를 투표로 정한다. 돈은 마을 금고에서 나오고, 모자라면 모일 때까지 기다리면 된다. 남들 생각보다 내 형편과 취향에 맞는 것을 고른다.',
-        `나는 지갑에 ${p.money.toLocaleString('ko-KR')}엔이 있고, 피로가 100 가운데 ${Math.round(p.fatigue)}, 외로움이 ${Math.round(p.lonely)}, 지루함이 ${Math.round(p.boredom)}이다.${love.length ? ` 좋아하는 곳은 ${love.join(', ')}이다.` : ''}${savingFor(w, p).item ? ` 요즘 바라는 것은 ${savingFor(w, p).item}이다.` : ''}`,
-        `채소값은 한 묶음 ${vegPrice(m)}엔이다. 평소에는 ${BASE_PRICE}엔쯤 한다.${m.lost.rabbit > 900 ? ' 토끼가 밭을 많이 뜯었다.' : ''}`,
+        `나는 지갑에 ${won(p.money)}이 있고, 피로가 100 가운데 ${Math.round(p.fatigue)}, 외로움이 ${Math.round(p.lonely)}, 지루함이 ${Math.round(p.boredom)}이다.${love.length ? ` 좋아하는 곳은 ${love.join(', ')}이다.` : ''}${savingFor(w, p).item ? ` 요즘 바라는 것은 ${savingFor(w, p).item}이다.` : ''}`,
+        `채소값은 한 묶음 ${won(vegPrice(m))}이다. 평소에는 ${won(BASE_PRICE)}쯤 한다.${m.lost.rabbit > 900 ? ' 토끼가 밭을 많이 뜯었다.' : ''}`,
         ...SHOPS.filter((x) => m.shut[x]).map((x) => `${josa.i(places[x]!.name)} 문을 닫아 비어 있다.`),
       ],
     });
@@ -153,7 +154,7 @@ export function dailyTown(c: Context): void {
       }
       m.flow.out += x.cost;
       plan.state = 'building'; plan.from = civilDay(t) + 1;
-      plan.seq = log(c, 'started', holder(w, 'riku') ?? 'builder', x.site, x.name, `자재값 ${x.cost.toLocaleString('ko-KR')}엔이 모임`, { cause: plan.seq, data: { project: x.id, spent: x.cost } });
+      plan.seq = log(c, 'started', holder(w, 'riku') ?? 'builder', x.site, x.name, `자재값 ${won(x.cost)}이 모임`, { cause: plan.seq, data: { project: x.id, spent: x.cost } });
     }
   }
 }

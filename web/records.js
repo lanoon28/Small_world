@@ -38,7 +38,7 @@ export function shop({ make, get, onAir }) {
 export function chronicle({ make, get, date, eventItem }) {
   const box = make('section'); box.append(make('h3', '', '마을 연대기'));
   void get('/api/chronicle').then((events) => {
-    if (!events.length) { box.append(make('p', 'dim', '아직 적힌 일이 없습니다. 누가 태어나거나 떠나고, 마을의 모습이 달라지면 슌이 적습니다.')); return; }
+    if (!events.length) { box.append(make('p', 'dim', '아직 적힌 일이 없습니다. 누가 태어나거나 떠나고, 마을의 모습이 달라지면 재훈이 적습니다.')); return; }
     const months = new Map(); for (const e of events) { const d = date(e.at), k = `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월`; months.set(k, [...(months.get(k) ?? []), e]); }
     for (const [k, es] of [...months].reverse()) { const d = make('details'), ol = make('ol', 'events'); d.open = box.querySelectorAll('details').length < 2; let day = 0; for (const e of es) { const n = date(e.at).getUTCDate(); if (n !== day) ol.append(make('li', 'day', `${n}일`)); day = n; ol.append(eventItem(e)); } d.append(make('summary', '', `${k} (${es.length})`), ol); box.append(d); }
   });

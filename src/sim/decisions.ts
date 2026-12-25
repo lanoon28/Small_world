@@ -15,8 +15,8 @@ import { forgetWoe, resolveWoe, WOE } from './woe.ts';
 import { forgetWill, resolveWill, savingFor } from './will.ts';
 import { castBallot, closePoll } from './town.ts';
 import { bondKey, log, type Context, type Person, type Question, type World } from './types.ts';
+import { won } from './won.ts';
 
-export const won = (n: number): string => `${Math.round(n).toLocaleString('ko-KR')}엔`;
 const nameOf = (shop: Shop): string => (shop === 'cafe' ? '카페' : '빵집');
 const what = (shop: Shop): string => (shop === 'cafe' ? '식사' : '빵');
 const find = (w: World, id: string): Person | undefined => w.people.find((p) => p.id === id);
@@ -145,11 +145,11 @@ function leaving(c: Context, p: Person): void {
   const r = self(w, p.id), friends = Object.entries(w.bonds).filter(([k, b]) => b >= 20 && k.split('|').includes(p.id)).sort((a, b) => b[1] - a[1]).map(([k]) => k.split('|').find((x) => x !== p.id)!).filter((x) => find(w, x) && x !== spouseOf(w, p.id) && !childrenOf(w, p.id).includes(x)).slice(0, 2), lost = w.kin.lost[p.id]?.at(-1), mate = spouseOf(w, p.id);
   pose(c, {
     who: p.id, kind: 'leave', ref: t, place: r.home, minutes: 60, fallback: strain + random(w.rng, w.seed, 'town') * 30 - friends.length * 5 > 42 ? 'leave' : 'stay',
-    options: [{ id: 'stay', label: '아오나미에 남아 더 해 보기' }, { id: 'leave', label: '짐을 싸서 마을을 떠나기' }],
+    options: [{ id: 'stay', label: '윤슬나루에 남아 더 해 보기' }, { id: 'leave', label: '짐을 싸서 마을을 떠나기' }],
     facts: [
       `요즘 사는 일이 힘들다. 지갑에 ${won(p.money)}이 있고 매주 집세로 ${won(RENT)}이 나간다.`,
       ...(owed ? [`집세를 ${owed}주째 다 내지 못했다. ${EVICTED}주가 되면 집을 비워야 한다.`] : []),
-      ...(jobless(w, p.id) ? [w.market.side[p.id]?.hired ? '맡았던 가게가 문을 닫아 어협 일을 거들며 지낸다.' : '맡았던 가게가 문을 닫아 일자리가 없다.'] : []),
+      ...(jobless(w, p.id) ? [w.market.side[p.id]?.hired ? '맡았던 가게가 문을 닫아 수협 일을 거들며 지낸다.' : '맡았던 가게가 문을 닫아 일자리가 없다.'] : []),
       ...(p.lonely > 70 ? ['마을에서 외롭다고 느낀다.'] : []),
       friends.length ? `마을에서 가까운 사람은 ${friends.map((x) => info(w, x).name).join(', ')}이다.` : '마을에 가까운 사람이 없다.',
       ...(lost ? [`${josa.eul(info(w, lost).name)} 떠나보낸 뒤로 마음이 무겁다.`] : []),
@@ -286,7 +286,7 @@ function resolve(c: Context, q: Question): void {
       const side = m.side[p.id];
       if (!side || side.hired || q.answer !== 'take') return;
       side.hired = true;
-      side.seq = log(c, 'hired', p.id, 'harbor', '어협 일손 돕기 시작', q.reason || (jobless(w, p.id) ? '가게가 문을 닫아 새 일을 구함' : `${self(w, p.id).job} 일이 줄어 부업을 구함`), { cause: side.seq, data: q.thought ? { thought: true } : null });
+      side.seq = log(c, 'hired', p.id, 'harbor', '수협 일손 돕기 시작', q.reason || (jobless(w, p.id) ? '가게가 문을 닫아 새 일을 구함' : `${self(w, p.id).job} 일이 줄어 부업을 구함`), { cause: side.seq, data: q.thought ? { thought: true } : null });
       return;
     }
     case 'help': {
@@ -314,7 +314,7 @@ export function jobHunt(c: Context, p: Person): void {
   if (!side || side.hired || random(w.rng, w.seed, 'market') > 0.45) return;
   pose(c, {
     who: p.id, kind: 'side', ref: t, place: 'post', minutes: 20, fallback: 'take',
-    options: [{ id: 'take', label: '어협 일손 돕기를 시작하기' }, { id: 'wait', label: '다른 일이 나올 때까지 기다리기' }],
-    facts: [jobless(w, p.id) ? '맡았던 가게가 문을 닫아 벌이가 없다.' : '가게 근무가 줄어 벌이가 모자란다.', '우체국 게시판에 어협에서 사람을 구한다는 쪽지가 붙었다. 한 시간에 900엔이다.', `지갑에 ${won(p.money)}이 있고 매주 집세로 ${won(RENT)}이 나간다.`],
+    options: [{ id: 'take', label: '수협 일손 돕기를 시작하기' }, { id: 'wait', label: '다른 일이 나올 때까지 기다리기' }],
+    facts: [jobless(w, p.id) ? '맡았던 가게가 문을 닫아 벌이가 없다.' : '가게 근무가 줄어 벌이가 모자란다.', '우체국 게시판에 수협에서 사람을 구한다는 쪽지가 붙었다. 한 시간에 ${won(900)}이다.', `지갑에 ${won(p.money)}이 있고 매주 집세로 ${won(RENT)}이 나간다.`],
   });
 }

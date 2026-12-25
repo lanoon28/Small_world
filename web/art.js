@@ -1,4 +1,4 @@
-// 도트 그림: 건물 안, 나나의 사진, 유나의 그림. 모두 기록된 사실(시각, 날씨, 있던 사람과 동물)만으로 그린다.
+// 도트 그림: 건물 안, 나래의 사진, 유나의 그림. 모두 기록된 사실(시각, 날씨, 있던 사람과 동물)만으로 그린다.
 const W = 160, H = 100;
 const hex = (c) => (typeof c === 'number' ? `#${c.toString(16).padStart(6, '0')}` : c);
 const rgb = (c) => { const n = typeof c === 'number' ? c : parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
@@ -48,7 +48,7 @@ const CLOSE = {
   shell(b, roll) { for (let i = 0; i < 4; i++) { const x = -6 + i * 9, y = -3 - Math.floor(roll() * 5), c = ['#f3d9c8', '#e8b7a6', '#efe6d2', '#d9a08f'][i]; b(x + 1, y - 4, 4, 1, c); b(x, y - 3, 6, 3, c); b(x + 2, y, 2, 1, c); b(x + 1, y - 3, 1, 3, '#c98f7d'); b(x + 4, y - 3, 1, 3, '#c98f7d'); } },
 };
 
-/** 사진(나나)이나 그림(유나) 한 장 */
+/** 사진(나래)이나 그림(유나) 한 장 */
 export function picture(e, people, season) {
   const p = paper(), roll = seeded(e.seq * 7919 + 17), d = e.data, date = new Date((e.at + 32400) * 1000), hour = date.getUTCHours() + date.getUTCMinutes() / 60;
   const sky = skyOf(hour, d.kind), snow = d.snow > 5, horizon = e.place === 'beach' ? 44 : 40;

@@ -17,6 +17,7 @@ import { banned, caught, charm, dares, restsOn, withhold } from './laws.ts';
 import { shutIn } from './woe.ts';
 import { bought, partyFor, savingFor, stepped, stepsOf, whisper } from './will.ts';
 import { isBad, isDark, weatherName } from './weather.ts';
+import { won } from './won.ts';
 
 const MIN = 60;
 /** 매주 월요일에 나가는 집세와 공과금 */
@@ -34,11 +35,11 @@ export function shiftsOn(w: World, r: Resident, day: number): Shift[] {
   if (level) {
     const [start, end] = SHORT[shop!][level]!, side = w.market.side[r.id];
     blocks = [{ ...r.blocks[0]!, start, end }];
-    if (side?.hired) blocks.push({ place: 'harbor', start: Math.max(13, end + 1), end: Math.max(13, end + 1) + 1 + level, activity: '어협 일손 돕기', reason: '줄어든 벌이를 메우려고', side: 900 });
+    if (side?.hired) blocks.push({ place: 'harbor', start: Math.max(13, end + 1), end: Math.max(13, end + 1) + 1 + level, activity: '수협 일손 돕기', reason: '줄어든 벌이를 메우려고', side: 900 });
     else if (side) blocks.push({ place: 'post', start: end + 0.75, end: end + 1.5, activity: '일자리 알아보기', reason: '우체국 게시판에 일자리가 붙는다', side: 0 });
   }
   if (w.market && jobless(w, r.id)) blocks = w.market.side[r.id]?.hired
-    ? [{ place: 'harbor', start: 9, end: 16, activity: '어협 일손 돕기', reason: '가게가 문을 닫아 구한 일', side: 900 }]
+    ? [{ place: 'harbor', start: 9, end: 16, activity: '수협 일손 돕기', reason: '가게가 문을 닫아 구한 일', side: 900 }]
     : [{ place: 'post', start: 10, end: 11, activity: '일자리 알아보기', reason: '우체국 게시판에 일자리가 붙는다', side: 0 }];
   const site = (r.role ?? r.id) === 'riku' ? worksite(w, day) : null;
   if (site) blocks = r.blocks.map((b) => ({ ...b, place: site, activity: '공사', reason: '마을이 정한 공사', stops: ['rain', 'snow', 'storm'] }));
@@ -226,9 +227,9 @@ export function decide(c: Context, p: Person): void {
         kind: 'clash', ref: clash.id, about: other, place: last.place, fallback: stay ? 'work' : 'promise',
         options: [{ id: 'work', label: '추가 근무 하기' }, { id: 'promise', label: `${josa.gwa(name)}의 약속에 가기` }],
         facts: [
-          `방금 근무가 끝났다. 지금부터 추가 근무를 하면 ${r.overtime.pay.toLocaleString('ko-KR')}엔을 번다.`,
+          `방금 근무가 끝났다. 지금부터 추가 근무를 하면 ${won(r.overtime.pay)}을 번다.`,
           `${josa.gwa(name)} 오늘 ${places[clash.place]!.name}에서 만나기로 했다. 추가 근무를 하면 약속에 못 간다.`,
-          `사고 싶은 ${wish.item} 값이 ${short.toLocaleString('ko-KR')}엔 모자란다.`,
+          `사고 싶은 ${wish.item} 값이 ${won(short)} 모자란다.`,
         ],
       });
       if (!asked) return;
@@ -330,7 +331,7 @@ export function decide(c: Context, p: Person): void {
     const q = ask(c, p, {
       kind: 'dayoff', ref: civilDay(t), about: null, place: p.place, fallback: ideas[0]!.place,
       options: ideas.map((o) => ({ id: o.place, label: o.activity.startsWith('집에서') ? o.activity : `${o.place === r.home ? '집' : places[o.place]!.name}에서 ${o.activity}` })),
-      facts: ['오늘은 쉬는 날이다. 아침을 먹었고 아직 아무 계획이 없다.', `${wish.kind === 'spare' ? '' : `모으는 돈은 ${wish.item} 값이고 `}지갑에 ${p.money.toLocaleString('ko-KR')}엔이 있다.`],
+      facts: ['오늘은 쉬는 날이다. 아침을 먹었고 아직 아무 계획이 없다.', `${wish.kind === 'spare' ? '' : `모으는 돈은 ${wish.item} 값이고 `}지갑에 ${won(p.money)}이 있다.`],
     });
     if (!q) return;
     if (q.seq === null) {
@@ -427,7 +428,7 @@ export function finish(c: Context, p: Person): void {
 }
 
 /** 그날 본 것을 사진이나 그림으로 남긴다. 화면은 여기 적힌 사실만으로 그림을 다시 그린다. */
-/** 그 자리에 실제로 있던 것 가운데 하나를 담는다. 나나의 아침 사진만 늘 같은 구도의 바다다. */
+/** 그 자리에 실제로 있던 것 가운데 하나를 담는다. 나래의 아침 사진만 늘 같은 구도의 바다다. */
 function picture(c: Context, p: Person, a: Action): void {
   const { w } = c, near = (sp: 'butterfly' | 'rabbit' | 'fox') => around(w, a.place, sp, 7).length;
   const sum = w.people.filter((q) => q !== p && !q.goal && q.place === a.place && q.action?.begun != null).map((q) => q.id).slice(0, 4);

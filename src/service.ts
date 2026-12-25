@@ -14,7 +14,7 @@ const APP = `${HOME}/app`;
 // 시험용으로 다른 곳에 설치할 때는 로그인 항목에 남기지 않는다
 const PLIST = `${process.env.AONAMI_HOME ? HOME : `${homedir()}/Library/LaunchAgents`}/${LABEL}.plist`;
 const domain = `gui/${process.getuid!()}`;
-const date = (unix: number) => new Date(unix * 1000).toLocaleString('ko-KR', { timeZone: 'Asia/Tokyo' });
+const date = (unix: number) => new Date(unix * 1000).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
 const fail = (message: string): never => { throw new Error(message); };
 
 const launchctl = (...args: string[]) => execFileSync('/bin/launchctl', args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });

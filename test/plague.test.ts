@@ -36,7 +36,7 @@ test('병과 흉년을 저마다 다르게 버티고, 입력만으로 똑같이 
   for (const { first, w, events, inputs } of runs) { const again = replay(first, inputs, w.tick); assert.equal(worldHash(again.w), worldHash(w)); assert.deepEqual(again.events, events); }
 });
 test('시련이 와도 마을의 돈은 까닭 없이 생기거나 사라지지 않는다', () => {
-  for (const { first, w, events } of runs) { const brought = events.filter((e) => e.type === 'moved').reduce((s, e) => s + Number(e.data?.money ?? 0), 0); assert.ok(Math.abs(cash(w) - cash(first) - brought) < 1, `${cash(w) - cash(first) - brought}엔 어긋남`); }
+  for (const { first, w, events } of runs) { const brought = events.filter((e) => e.type === 'moved').reduce((s, e) => s + Number(e.data?.money ?? 0), 0); assert.ok(Math.abs(cash(w) - cash(first) - brought) < 1, `${cash(w) - cash(first) - brought}(10원) 어긋남`); }
 });
 test('병은 같은 자리에 있던 사람에게만 옮고, 앓고 나면 한동안 걸리지 않는다', () => {
   const w = createWorld('a', EPOCH); sick(w, w.people[0]!.id, 0, 0); const events: WorldEvent[] = []; advance(w, 20 * DAY, (e) => events.push(e));

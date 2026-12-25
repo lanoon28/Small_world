@@ -2,8 +2,8 @@
 export function parallel({ make, get, $, date, notice }) {
   const W = 304, H = 58, svg = (tag, attrs) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
   const md = (t) => { const d = date(t); return `${d.getUTCFullYear()}. ${d.getUTCMonth() + 1}. ${d.getUTCDate()}.`; };
-  const UNIT = { species: '종', flower: '포기', butterfly: '마리', rabbit: '마리', fox: '마리', price: '엔', people: '명', world: '명', ties: '명', shut: '곳' };
-  const fmt = (v, k) => (v === null ? '없음' : `${(k === 'ties' || k === 'species' || k === 'shut' ? Math.round(v * 10) / 10 : Math.round(v)).toLocaleString('ko-KR')}${UNIT[k]}`);
+  const UNIT = { species: '종', flower: '포기', butterfly: '마리', rabbit: '마리', fox: '마리', price: '원', people: '명', world: '명', ties: '명', shut: '곳' };
+  const fmt = (v, k) => (v === null ? '없음' : `${(k === 'ties' || k === 'species' || k === 'shut' ? Math.round(v * 10) / 10 : Math.round(k === 'price' ? v * 10 : v)).toLocaleString('ko-KR')}${UNIT[k]}`);
   const mean = (xs) => { const v = xs.filter((x) => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   let info = null, shown = null, picked = 'drought', timer = 0, choice = { days: 365, set: null }, marks = [], at = 0;
 

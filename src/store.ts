@@ -213,7 +213,7 @@ export class Store {
   /** 한 안건에 던진 표 */
   lawVotes(id: string, motion: number): WorldEvent[] { return this.query("world = ? AND type = 'ballot' AND data ->> 'law' = ? ORDER BY seq LIMIT 60", id, motion); }
   ballots(id: string, limit: number): WorldEvent[] { const all = this.query("world = ? AND type = 'ballot' AND data ->> 'project' IS NOT NULL ORDER BY seq DESC LIMIT ?", id, limit); return all.filter((e) => all[0]!.at - e.at < 7200); }
-  /** 나나의 사진과 유나의 그림. 새것부터 */
+  /** 나래의 사진과 유나의 그림. 새것부터 */
   pictures(id: string, who: string | null, limit: number): WorldEvent[] {
     return who ? this.query("world = ? AND type = 'picture' AND actor = ? ORDER BY seq DESC LIMIT ?", id, who, limit) : this.query("world = ? AND type = 'picture' ORDER BY seq DESC LIMIT ?", id, limit);
   }

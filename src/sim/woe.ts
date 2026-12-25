@@ -1,6 +1,6 @@
 // 큰 시련: 전염병, 흉년, 큰불, 정착지끼리의 다툼. 여기에는 일어날 조건과 결과만 있고, 어떻게 버틸지는 주민이 정한다.
 import { closer } from './closer.ts';
-import { cancelPlans, closeShop, won } from './decisions.ts';
+import { cancelPlans, closeShop } from './decisions.ts';
 import { vegPrice, type Shop } from './economy.ts';
 import * as josa from './josa.ts';
 import { sicken } from './kin.ts';
@@ -11,6 +11,7 @@ import { random } from './rng.ts';
 import { adults, ageOf, away, grown, holder, homeOf, info, isFamily, self, SHOPS } from './roles.ts';
 import { civilDay, DAY, HOUR, monthOf, secondOfDay, weekday } from './time.ts';
 import { bondKey, log, type Context, type Person, type Question, type World } from './types.ts';
+import { won } from './won.ts';
 
 export type Woe = {
   /** 도는 병. carry는 옮은 사람과 앓아눕기까지 남은 때 */
@@ -131,7 +132,7 @@ function lean(c: Context): void {
     const poor = adults(w).filter((q) => q !== p && !away(w, q.id) && q.money < 50000 && !isFamily(w, p.id, q.id)).sort((a, b) => a.money - b.money)[0], rich = p.money >= 90000 && poor;
     pose(c, { who: p.id, ...(rich ? { about: poor.id } : {}), kind: 'table', ref: x.blight?.seq ?? w.market.told.seq, place: homeOf(w, p.id), minutes: 60, fallback: p.money < 60000 ? 'thin' : rich && bond(w, p.id, poor.id) + roll(w) * 50 > 60 ? 'share' : 'usual',
       options: [{ id: 'thin', label: '두 주 동안 하루 한 끼는 묽은 죽으로 때우기' }, ...(rich ? [{ id: 'share', label: `${nm(w, poor.id)}에게 먹을 것 ${won(12000)}어치 나눠 주기` }] : []), { id: 'usual', label: '비싸도 평소처럼 먹기' }],
-      facts: [`채소 한 묶음이 ${won(price)}이다. 평소에는 200엔쯤 했다.${x.blight ? ` 밭에 탈이 났다(${x.blight.name}).` : ''}`, `내 지갑에는 ${won(p.money)}이 있고 매주 집세를 낸다.`, ...(rich ? [`${josa.eun(nm(w, poor.id))} 지갑에 ${won(poor.money)}밖에 없다. 친한 정도는 100 가운데 ${Math.round(bond(w, p.id, poor.id))}이다.`] : []), '끼니를 줄이면 돈은 아끼지만 쉽게 지치고 병에 약해진다.'] });
+      facts: [`채소 한 묶음이 ${won(price)}이다. 평소에는 ${won(200)}쯤 했다.${x.blight ? ` 밭에 탈이 났다(${x.blight.name}).` : ''}`, `내 지갑에는 ${won(p.money)}이 있고 매주 집세를 낸다.`, ...(rich ? [`${josa.eun(nm(w, poor.id))} 지갑에 ${won(poor.money)}밖에 없다. 친한 정도는 100 가운데 ${Math.round(bond(w, p.id, poor.id))}이다.`] : []), '끼니를 줄이면 돈은 아끼지만 쉽게 지치고 병에 약해진다.'] });
   }
 }
 
@@ -213,7 +214,7 @@ export function restore(c: Context, home: string, cause: number): void {
 
 // ── 정착지끼리의 다툼 ──
 type Side = { id: string; name: string; food: number; mouths: number; x: number; y: number };
-const sides = (w: World): Side[] => [{ id: 'home', name: '아오나미', food: w.market.stock.farm, mouths: w.people.length, x: 0, y: 0 }, ...w.land.found.filter((r) => r.people.length).map((r) => ({ id: r.id, name: r.name, food: r.food, mouths: eats(w, r), x: r.x, y: r.y }))];
+const sides = (w: World): Side[] => [{ id: 'home', name: '윤슬나루', food: w.market.stock.farm, mouths: w.people.length, x: 0, y: 0 }, ...w.land.found.filter((r) => r.people.length).map((r) => ({ id: r.id, name: r.name, food: r.food, mouths: eats(w, r), x: r.x, y: r.y }))];
 const side = (w: World, id: string): Side | undefined => sides(w).find((s) => s.id === id);
 export const feudOf = (w: World, a: string, b: string) => w.woe.feuds.find((f) => (f.a === a && f.b === b) || (f.a === b && f.b === a));
 const speaker = (w: World, id: string): string | undefined => {

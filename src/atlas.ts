@@ -21,7 +21,7 @@ export function atlas(w: World, news: (region: string) => object[], event: (seq:
         trees: r.trees, wood0: Math.round(s.wood * 100), built: r.built, names: r.built.map((x) => BUILD[x]!.name), plan: b ? `${b.name} ${r.plan === 'field' ? '일구기' : r.plan === 'well' ? '파기' : '짓기'}` : PLAN[r.plan]!, work: r.work, need: b?.work ?? 0,
         why: last?.type === 'council' && last.data?.thought && last.reason ? { who: last.actor, text: last.reason } : null,
         people: r.people.map((p) => { const f = info(w, p.id); return { id: p.id, name: f.name, color: f.color, hair: f.hair, age: ageOf(w, p.id), since: p.since, kin: kinNow(p.id), friend: p.friend && nameOf(p.friend) }; }),
-        feuds: w.woe.feuds.filter((f) => f.open && (f.a === r.id || f.b === r.id)).map((f) => { const o = f.a === r.id ? f.b : f.a; return { name: o === 'home' ? '아오나미' : w.land.found.find((y) => y.id === o)?.name ?? '', since: f.since }; }),
+        feuds: w.woe.feuds.filter((f) => f.open && (f.a === r.id || f.b === r.id)).map((f) => { const o = f.a === r.id ? f.b : f.a; return { name: o === 'home' ? '윤슬나루' : w.land.found.find((y) => y.id === o)?.name ?? '', since: f.since }; }),
         customs: (r.customs ?? []).map((x) => ({ title: x.title, why: x.why, by: x.by, at: x.at, way: WAYS[x.way] })),
         news: news(r.id),
       };

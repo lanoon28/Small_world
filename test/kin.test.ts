@@ -42,7 +42,7 @@ function family(seed: string, days: number) {
       give({ kind: 'answer', id: q.id, option: yes && random(rng, seed, 'way') < 0.8 ? yes.id : q.fallback, reason: '그러고 싶어서' });
     }
     if (i % 288 === 0) {
-      if (wealth(w) !== whole) { bad.push(`${i / 288}일 ${wealth(w) - whole}엔`); whole = wealth(w); }
+      if (wealth(w) !== whole) { bad.push(`${i / 288}일 ${wealth(w) - whole}(10원)`); whole = wealth(w); }
       const roles = w.people.map((p) => roleOf(w, p.id));
       if (new Set(roles).size !== roles.length) bad.push('한 자리에 두 사람');
       const paired = Object.keys(w.kin.love).flatMap((k) => k.split('|'));

@@ -17,7 +17,7 @@ export const CONDITIONS = {
   natural: { name: '그대로', what: '아무것도 바꾸지 않는다' },
   empty: { name: '사람이 없다면', what: '모든 사람이 사라지고 아무도 오지 않는다' },
   drought: { name: '비가 오지 않는다면', what: '비도 눈도 폭풍도 없다' },
-  rich: { name: '돈이 넘친다면', what: '모든 사람과 가게와 마을 금고에 날마다 100만 엔까지 채운다' },
+  rich: { name: '돈이 넘친다면', what: '모든 사람과 가게와 마을 금고에 날마다 1,000만 원까지 채운다' },
   foxless: { name: '여우가 없다면', what: '여우가 모두 사라지고 다시 오지 못한다' },
   bloom: { name: '꽃을 더 심으면', what: '첫날 꽃 30송이를 더 심는다' },
 } as const;

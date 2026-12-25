@@ -5,7 +5,7 @@ import { random } from '../src/sim/rng.ts';
 import { DAY, HOUR, sun, weekday, planDay } from '../src/sim/time.ts';
 import { advance, clone, createWorld, worldHash, type WorldEvent } from '../src/sim/world.ts';
 
-const EPOCH = Date.UTC(2026, 11, 24, 15, 0, 0) / 1000; // 12월 25일 0시(일본)
+const EPOCH = Date.UTC(2026, 11, 24, 15, 0, 0) / 1000; // 12월 25일 0시(한국)
 const run = (seed: string, days: number) => { const w = createWorld(seed, EPOCH); advance(w, days * DAY); return w; };
 const history = (seed: string) => { const ev: WorldEvent[] = []; advance(createWorld(seed, EPOCH), 30 * DAY, (e) => ev.push(e)); return ev; };
 
@@ -74,6 +74,6 @@ test('요일과 해 뜨는 시각', () => {
   assert.equal(weekday(planDay(EPOCH + 12 * HOUR)), 5); // 금요일
   const near = (a: number, h: number, m: number) => assert.ok(Math.abs(a - (h * HOUR + m * 60)) < 6 * 60, `${a / HOUR}`);
   const winter = sun(EPOCH), summer = sun(Date.UTC(2026, 5, 21, 3) / 1000);
-  near(winter.rise, 6, 48); near(winter.set, 16, 33);
-  near(summer.rise, 4, 27); near(summer.set, 18, 59);
+  near(winter.rise, 7, 33); near(winter.set, 17, 22);
+  near(summer.rise, 5, 15); near(summer.set, 19, 44);
 });

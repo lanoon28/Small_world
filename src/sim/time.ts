@@ -1,4 +1,4 @@
-// 마을 시간은 현실과 1:1이며 일본 표준시(UTC+9, 한국과 같음)를 쓴다. 1틱 = 1초.
+// 마을 시간은 현실과 1:1이며 한국 표준시(UTC+9)를 쓴다. 1틱 = 1초.
 export const DAY = 86400;
 export const HOUR = 3600;
 const OFFSET = 9 * HOUR;
@@ -15,16 +15,16 @@ export const midnightOf = (day: number): number => day * DAY - OFFSET;
 /** 0 = 일요일. 1970-01-01은 목요일 */
 export const weekday = (day: number): number => (day + 4) % 7;
 
-/** 화면 조명용 일출과 일몰(현지 초). 가마쿠라 부근 좌표의 근사식이다. */
+/** 화면 조명용 일출과 일몰(현지 초). 남해안 좌표의 근사식이다. */
 export function sun(unix: number): { rise: number; set: number } {
   const d = new Date((unix + OFFSET) * 1000);
   const n = Math.floor((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000) + 1;
   const rad = Math.PI / 180;
-  const lat = 35.3 * rad;
+  const lat = 34.7 * rad;
   const decl = -23.44 * rad * Math.cos(((2 * Math.PI) / 365) * (n + 10));
   const b = ((2 * Math.PI) / 364) * (n - 81);
   const eot = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
-  const noon = 12 * HOUR - ((139.5 - 135) * 4 + eot) * 60;
+  const noon = 12 * HOUR - ((127.9 - 135) * 4 + eot) * 60;
   const angle = Math.acos(
     (Math.sin(-0.833 * rad) - Math.sin(lat) * Math.sin(decl)) / (Math.cos(lat) * Math.cos(decl)),
   );

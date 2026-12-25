@@ -9,10 +9,11 @@ import { AIMS, type AimKind, type Pact, type Plan } from '../sim/will.ts';
 import { DAYS, WAYS, type Custom, type Effect, type Motion, type Way } from '../sim/laws.ts';
 import type { Memory } from './memory.ts';
 import { personas } from './personas.ts';
+import { fromWon, moneyIn } from '../sim/won.ts';
 
 export type Task<T> = { system: string; user: string; schema: object; limit: number; read: (raw: unknown) => T | string };
 
-const world = (): string => `아오나미는 일본의 작은 바닷가 마을이다. ${['카페', '빵집', '도서관', '음반점', '우체국', '공방', '등대', '어협'].filter((x) => !shutPlaces().includes(x)).join(', ')}이 있다.${shutPlaces().map((x) => ` ${josa.i(x)} 문을 닫았다.`).join('')}`;
+const world = (): string => `윤슬나루는 한국 남쪽의 작은 바닷가 마을이다. ${['카페', '빵집', '도서관', '음반점', '우체국', '공방', '등대', '수협'].filter((x) => !shutPlaces().includes(x)).join(', ')}이 있다.${shutPlaces().map((x) => ` ${josa.i(x)} 문을 닫았다.`).join('')}`;
 const RULES = '모든 글은 자연스러운 한국어로만 쓴다. 한자, 일본어, 영어를 섞지 않는다. 주어진 사실에 없는 사건, 사람, 약속, 숫자를 지어내지 않는다. 답은 줄바꿈과 들여쓰기 없는 JSON 하나로만 한다.';
 
 const NOBODY = { nature: '조용하고 수수하다.', voice: '담담하게 말한다' };
@@ -128,17 +129,17 @@ export type Heard = { t: number; a: string; b: string; lines: { who: string; tex
   others: string[]; goals: Record<string, string>; topic: { text: string; about: string | null; origin: number | null; rumor: number | null } };
 const DEEDS = { 없음: 'none', 만날약속: 'meet', 돈빌려주기: 'lend', 목표돕기: 'team', 남의이야기: 'tell' } as const;
 export function pactTask(h: Heard): Task<{ pact: Pact | null }> {
-  const n = h.lines.length, A = nameOf(h.a), B = nameOf(h.b), id = (name: unknown) => (name === A ? h.a : name === B ? h.b : null), money = h.lines.some((l) => /\d|[일이삼사오육칠팔구십백천만]\s*(천|만|백)?\s*엔/.test(l.text) && /엔/.test(l.text));
+  const n = h.lines.length, A = nameOf(h.a), B = nameOf(h.b), id = (name: unknown) => (name === A ? h.a : name === B ? h.b : null), sums = [...new Set(h.lines.flatMap((l) => moneyIn(l.text)))], money = sums.length > 0;
   const kinds = (Object.keys(DEEDS) as (keyof typeof DEEDS)[]).filter((k) => (k !== '돈빌려주기' || money) && (k !== '목표돕기' || Object.keys(h.goals).length) && (k !== '남의이야기' || h.others.length));
   const people = h.others.map(nameOf), places = h.spots.map((s) => s.name);
   return {
     system: `두 사람의 대화를 읽고, 이 대화로 정말 정해진 일이 하나라도 있는지 가려낸다. 어림짐작하지 않는다. ${RULES}`,
     user: `대화:\n${h.lines.map((l, i) => `${i + 1}. ${nameOf(l.who)}: ${l.text}`).join('\n')}\n\n알려진 사실: ${h.topic.text}\n${Object.entries(h.goals).map(([who, g]) => `${nameOf(who)}의 목표: ${g}\n`).join('')}\n` +
       `deed를 고른다.\n- 없음: 아래 어느 것도 아니다. 언젠가 하자는 말, 권하기만 한 말, 거절당한 부탁은 없음이다\n- 만날약속: 둘이 따로 다시 만나기로 했고 상대도 좋다고 했다${money ? '\n- 돈빌려주기: 한 사람이 다른 사람에게 돈을 빌려주기로 했다' : ''}${kinds.includes('목표돕기') ? '\n- 목표돕기: 한 사람이 다른 사람의 목표를 함께 하거나 돕기로 했다' : ''}${kinds.includes('남의이야기') ? `\n- 남의이야기: 이 자리에 없는 ${people.join(', ')}의 처지나 성격, 한 일을 두고 말했다. 그 사람이 무엇을 보았다거나 어디 있었다는 말뿐이면 없음이다` : ''}\n` +
-      'line은 그 일이 드러난 말의 번호다. 돈빌려주기는 빌려주겠다고 한 말, 목표돕기는 돕겠다고 한 말이다. who는 만날약속이면 말을 꺼낸 사람, 돈빌려주기면 빌려주는 사람, 목표돕기면 목표의 주인이다. place와 days(며칠 뒤, 오늘은 0)는 만날약속일 때, amount(엔)는 돈빌려주기일 때 쓴다. about, tone(그 사람에게 좋은 말인지 나쁜 말인지), truth(알려진 사실과 견주어 같은지, 부풀렸는지, 지어냈는지)는 남의이야기일 때 쓴다. 쓰지 않는 칸은 아무 값이나 둔다.',
+      'line은 그 일이 드러난 말의 번호다. 돈빌려주기는 빌려주겠다고 한 말, 목표돕기는 돕겠다고 한 말이다. who는 만날약속이면 말을 꺼낸 사람, 돈빌려주기면 빌려주는 사람, 목표돕기면 목표의 주인이다. place와 days(며칠 뒤, 오늘은 0)는 만날약속일 때, amount(원)는 돈빌려주기일 때 쓴다. about, tone(그 사람에게 좋은 말인지 나쁜 말인지), truth(알려진 사실과 견주어 같은지, 부풀렸는지, 지어냈는지)는 남의이야기일 때 쓴다. 쓰지 않는 칸은 아무 값이나 둔다.',
     schema: object({
       deed: { type: 'string', enum: kinds }, line: { type: 'integer', minimum: 1, maximum: n }, who: { type: 'string', enum: [A, B] },
-      place: { type: 'string', enum: places }, days: { type: 'integer', minimum: 0, maximum: 7 }, ...(money ? { amount: { type: 'integer', minimum: 0, maximum: 200000 } } : {}),
+      place: { type: 'string', enum: places }, days: { type: 'integer', minimum: 0, maximum: 7 }, ...(money ? { amount: { type: 'integer', minimum: 0, maximum: 2000000 } } : {}),
       ...(people.length ? { about: { type: 'string', enum: people }, tone: { type: 'string', enum: ['좋은 말', '나쁜 말', '그냥'] }, truth: { type: 'string', enum: ['같음', '부풀림', '지어냄'] } } : {}),
     }),
     limit: 160,
@@ -151,7 +152,11 @@ export function pactTask(h: Heard): Task<{ pact: Pact | null }> {
       // 마지막 말이면 상대의 대답이 없다. 혼자 꺼낸 말은 약속이 아니다
       if (kind === 'meet' && !h.lines.slice(Number(d.line)).some((l) => l.who !== said.who)) return { pact: null };
       if (kind === 'meet') { const place = h.spots.find((s) => s.name === d.place), days = Number(d.days); return place && Number.isInteger(days) ? { pact: { kind, place: place.id, days, say } } : '모르는 곳'; }
-      if (kind === 'lend') return Number(d.amount) >= 500 && said.who === who ? { pact: { kind, from: who, amount: Number(d.amount), say } } : { pact: null };
+      if (kind === 'lend') {
+        // 금액은 모델의 셈이 아니라 두 사람이 한 말에서 읽는다. 근거로 든 말에 없으면 대화에 하나뿐인 금액을, 여럿이면 모델이 고른 것을 쓴다
+        const told = moneyIn(say), won = told.length === 1 ? told[0]! : sums.length === 1 ? sums[0]! : sums.find((x) => x === Number(d.amount)) ?? 0;
+        return fromWon(won) >= 500 && said.who === who ? { pact: { kind, from: who, amount: fromWon(won), say } } : { pact: null };
+      }
       if (kind === 'team') return h.goals[who] && said.who !== who ? { pact: { kind, who, say } } : { pact: null };
       const about = h.others.find((x) => nameOf(x) === d.about);
       if (!about) return '모르는 사람';
@@ -173,10 +178,10 @@ export function aimTask(q: Question, t: number, memories: Memory[], c: Choices):
     user: `지금은 ${clock(t)}이다.\n${q.facts.join('\n')}\n\n떠오르는 기억:\n${recalled(t, memories)}\n\n` +
       `${has ? '지금 목표를 계속할지, 다른 것이 더 하고 싶어졌는지, 그만둘지 정한다. ' : '하고 싶은 것이 있으면 목표를 세운다. '}남이 시킨 일이나 날마다 하는 일이 아니라, 너의 성격과 기억에서 나온 너만의 것이어야 한다. 이룰 수 있을지는 걱정하지 않아도 된다.${c.busy.length ? ` 마을 사람들이 이미 하고 있는 ${c.busy.slice(0, 5).map((x) => `"${x}"`).join(', ')}과는 다른 것으로 한다.` : ''}\n` +
       'ideas에는 하고 싶은 일 세 가지를 짧게 떠올린다. 셋은 서로 아주 달라야 하고, 하나는 사람과 얽힌 일이어야 한다. 이루고 나면 남에게 보여 주거나 말해 줄 수 있을 만큼 또렷해야 한다. 산책이나 쉬기, 기분 정리 같은 것은 목표가 아니다. reason은 셋 가운데 무엇을 왜 골랐는지 속으로 하는 생각 한 문장, 40자 안팎이다. goal은 고른 것을 "~하기"로 끝나는 20자 안팎의 글로 적는다. kind는 ' + kinds.map((k) => ABOUT[k]).join(', ') + ' 가운데 하나다. ' +
-      'act는 목표를 위해 하루에 할 일을 "~하기"로 12자 안팎으로 적는다. place는 그 일을 할 곳, times는 며칠이나 해야 이룰지(3~30)다. need는 처음에 사야 하는 물건이고, 없으면 빈 글로 둔다. cost는 그 값(엔)이고, 물건이 없으면 0이다. person은 가까워지고 싶은 사람이다. 목표를 새로 세우지 않을 때는 나머지 칸을 아무렇게나 둔다.',
+      'act는 목표를 위해 하루에 할 일을 "~하기"로 12자 안팎으로 적는다. place는 그 일을 할 곳, times는 며칠이나 해야 이룰지(3~30)다. need는 처음에 사야 하는 물건이고, 없으면 빈 글로 둔다. cost는 그 값(원)이고, 물건이 없으면 0이다. person은 가까워지고 싶은 사람이다. 목표를 새로 세우지 않을 때는 나머지 칸을 아무렇게나 둔다.',
     schema: object({
       ideas: { type: 'array', minItems: 3, maxItems: 3, items: text(40) }, reason: text(90), decide: { type: 'string', enum: decide }, goal: text(50), kind: { type: 'string', enum: kinds.map(label) }, act: text(34), place: { type: 'string', enum: ['집', ...c.spots.map((s) => s.name)] },
-      times: { type: 'integer', minimum: 3, maximum: 30 }, need: text(24), cost: { type: 'integer', minimum: 0, maximum: 500000 }, ...(people.length ? { person: { type: 'string', enum: people } } : {}),
+      times: { type: 'integer', minimum: 3, maximum: 30 }, need: text(24), cost: { type: 'integer', minimum: 0, maximum: 5000000 }, ...(people.length ? { person: { type: 'string', enum: people } } : {}),
     }),
     limit: 420,
     read(raw) {
@@ -189,7 +194,7 @@ export function aimTask(q: Question, t: number, memories: Memory[], c: Choices):
       const kind = kinds.find((k) => label(k) === d.kind); if (!kind) return '모르는 목표';
       const wrong = badText(d.goal, 3, 50) ?? badText(d.act, 2, 30); if (wrong) return `목표: ${wrong}`;
       const need = badText(d.need, 1, 24) || /^(없음|없다|필요 없음)$/.test(d.need!.trim()) ? '' : clean(d.need!).replace(/\.$/, ''), end = (s: string) => clean(s).replace(/\.$/, '');
-      const plan: Plan = { kind, text: end(d.goal!), why: reason, act: end(d.act!), place: d.place === '집' ? 'home' : c.spots.find((s) => s.name === d.place)?.id ?? '', times: Math.round(Number(d.times)), need: need || (kind === 'get' ? end(d.goal!).slice(0, 24) : ''), cost: kind === 'near' || (!need && kind !== 'get') ? 0 : Math.round(Number(d.cost) / 100) * 100, with: kind === 'near' ? c.people.find((p) => p.name === d.person)?.id ?? null : null };
+      const plan: Plan = { kind, text: end(d.goal!), why: reason, act: end(d.act!), place: d.place === '집' ? 'home' : c.spots.find((s) => s.name === d.place)?.id ?? '', times: Math.round(Number(d.times)), need: need || (kind === 'get' ? end(d.goal!).slice(0, 24) : ''), cost: kind === 'near' || (!need && kind !== 'get') ? 0 : Math.round(fromWon(d.cost) / 100) * 100, with: kind === 'near' ? c.people.find((p) => p.name === d.person)?.id ?? null : null };
       if (!plan.cost) plan.need = '';
       if (kind === 'near' && !plan.text.includes(String(d.person))) return '누구인지 어긋남';
       return c.check(plan) ?? { option: 'new', reason, plan };
@@ -231,13 +236,13 @@ export function termsTask(q: Question, d: Draft, places: { id: string; name: str
   const ON = { '번 돈': 'wage', '많이 가진 사람의 돈': 'rich' } as const, TO = { '형편이 어려운 사람': 'poor', '일흔이 넘은 노인': 'old', '아이 키우는 집': 'kids', '모든 어른': 'all' } as const, EVERY = { 매주: 7, '두 주마다': 14, '네 주마다': 28 } as const, SHOP = { 카페: 'cafe', 빵집: 'bakery' } as const;
   const forms: Record<Effect['kind'], [Record<string, unknown>, string, (x: any) => Effect]> = {
     tax: [{ on: pick(Object.keys(ON)), percent: int(1, 50) }, 'on은 무엇에 매길지, percent는 몇 퍼센트를 걷을지다', (x) => ({ kind: 'tax', on: ON[x.on as keyof typeof ON], percent: x.percent })],
-    levy: [{ amount: int(100, 50000) }, 'amount는 한 사람이 매주 낼 돈(엔)이다', (x) => ({ kind: 'levy', amount: x.amount })],
-    dole: [{ to: pick(Object.keys(TO)), amount: int(100, 50000) }, 'to는 누구에게, amount는 한 사람에게 매주 줄 돈(엔)이다', (x) => ({ kind: 'dole', to: TO[x.to as keyof typeof TO], amount: x.amount })],
-    feast: [{ place: pick(names), every: pick(Object.keys(EVERY)), cost: int(0, 200000) }, 'place는 모일 곳, every는 얼마나 자주, cost는 한 번에 마을 금고에서 쓸 돈(엔)이고 쓰지 않으면 0이다', (x) => ({ kind: 'feast', place: id(x.place), every: EVERY[x.every as keyof typeof EVERY], cost: x.cost })],
-    ban: [{ place: pick(names), from: int(0, 23), to: int(0, 24), fine: int(0, 50000) }, 'place는 가면 안 되는 곳, from과 to는 안 되는 시간(0~24시), fine은 어긴 사람이 낼 돈(엔)이고 없으면 0이다', (x) => ({ kind: 'ban', place: id(x.place), from: x.from, to: x.to, fine: x.fine })],
+    levy: [{ amount: int(1000, 500000) }, 'amount는 한 사람이 매주 낼 돈(원)이다', (x) => ({ kind: 'levy', amount: fromWon(x.amount) })],
+    dole: [{ to: pick(Object.keys(TO)), amount: int(1000, 500000) }, 'to는 누구에게, amount는 한 사람에게 매주 줄 돈(원)이다', (x) => ({ kind: 'dole', to: TO[x.to as keyof typeof TO], amount: fromWon(x.amount) })],
+    feast: [{ place: pick(names), every: pick(Object.keys(EVERY)), cost: int(0, 2000000) }, 'place는 모일 곳, every는 얼마나 자주, cost는 한 번에 마을 금고에서 쓸 돈(원)이고 쓰지 않으면 0이다', (x) => ({ kind: 'feast', place: id(x.place), every: EVERY[x.every as keyof typeof EVERY], cost: fromWon(x.cost) })],
+    ban: [{ place: pick(names), from: int(0, 23), to: int(0, 24), fine: int(0, 500000) }, 'place는 가면 안 되는 곳, from과 to는 안 되는 시간(0~24시), fine은 어긴 사람이 낼 돈(원)이고 없으면 0이다', (x) => ({ kind: 'ban', place: id(x.place), from: x.from, to: x.to, fine: fromWon(x.fine) })],
     rest: [{ day: pick(DAYS) }, 'day는 모두 쉴 요일이다', (x) => ({ kind: 'rest', day: DAYS.indexOf(x.day) })],
-    cap: [{ shop: pick(Object.keys(SHOP)), price: int(300, 2000) }, 'shop은 어느 가게, price는 가장 비싸게 받을 수 있는 값(엔)이다', (x) => ({ kind: 'cap', shop: SHOP[x.shop as keyof typeof SHOP], price: x.price })],
-    thing: [{ place: pick(names), cost: int(5000, 1000000) }, 'place는 세울 곳, cost는 들일 마을 돈(엔)이다', (x) => ({ kind: 'thing', place: id(x.place), cost: x.cost })],
+    cap: [{ shop: pick(Object.keys(SHOP)), price: int(3000, 20000) }, 'shop은 어느 가게, price는 가장 비싸게 받을 수 있는 값(원)이다', (x) => ({ kind: 'cap', shop: SHOP[x.shop as keyof typeof SHOP], price: fromWon(x.price) })],
+    thing: [{ place: pick(names), cost: int(50000, 10000000) }, 'place는 세울 곳, cost는 들일 마을 돈(원)이다', (x) => ({ kind: 'thing', place: id(x.place), cost: fromWon(x.cost) })],
     word: [{}, '', () => ({ kind: 'word' })],
   };
   const [form, say, make] = forms[d.kind];
@@ -253,7 +258,7 @@ export function termsTask(q: Question, d: Draft, places: { id: string; name: str
 export function customTask(q: Question, t: number, memories: Memory[], check: (x: Custom) => string | null): Task<{ option: string; reason: string; custom?: Custom }> {
   const ways = (Object.keys(WAYS) as Way[]).sort((x, y) => random({}, String(q.id), x) - random({}, String(q.id), y)), decide = ['풍습을 만든다', '두지 않는다'];
   return {
-    system: `${world()}\n너는 아오나미를 떠나 새 땅에 사는 ${who(q.who)}\n${RULES}`,
+    system: `${world()}\n너는 윤슬나루를 떠나 새 땅에 사는 ${who(q.who)}\n${RULES}`,
     user: `${q.facts.join('\n')}\n\n떠오르는 기억:\n${recalled(t, memories)}\n\n이곳에서 지낸 날들에서 우러나온, 다른 데에는 없는 이곳만의 풍습 하나를 떠올린다. thing은 그 풍습에 쓰는 물건이나 먹을거리나 장소 하나, when은 언제 하는지다. 이곳의 땅과 형편에서 고르고, 인사나 나눔처럼 어디에나 있는 것은 고르지 않는다. title은 누가 언제 무엇을 하는지가 눈에 보이는 풍습의 이름으로 25자 안팎이고, "의식", "나눔", "시작" 같은 두루뭉술한 말은 쓰지 않는다. why는 어쩌다 생겼는지 한 문장, 40자 안팎이다. way는 그 풍습이 살림에 하는 일로, title과 맞는 것을 고른다.`,
     schema: object({ thing: text(20), when: text(20), title: text(40), why: text(90), decide: { type: 'string', enum: decide }, way: { type: 'string', enum: ways.map((w) => WAYS[w]) } }), limit: 240,
     read(raw) {
@@ -307,7 +312,7 @@ export function sagaTask(facts: string[], names: string[]): Task<{ title: string
       const stranger = names.find((n) => n.length > 1 && said.includes(n) && !all.includes(n)); if (stranger) return `없는 사람 ${stranger}`;
       const digits = (s: string): string[] => s.replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? [], made = digits(said).find((n) => !digits(all).includes(n)); if (made) return `없는 숫자 ${made}`;
       if (/(요|니다)[.!?\s]/.test(`${a.text!} `)) return '말투';
-      if (/(^|[^아])오나미|한 줄기/.test(said)) return '틀린 말';
+      if (/윤슬(?!나루)|한 줄기/.test(said)) return '틀린 말';
       const gap = (said.match(/다음 ?날|이튿날|하루 [뒤만]|이틀|사흘|나흘|닷새|엿새|이레|열흘|보름|일주일|한 달|몇 달/g) ?? []).find((x) => !all.includes(x)); if (gap) return `틀린 사이 ${gap}`;
       return { title: clean(a.title!).replace(/\.$/, ''), text: clean(a.text!) };
     },

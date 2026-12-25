@@ -55,7 +55,7 @@ test('입력만으로 똑같이 다시 살고, 마을의 돈은 새지 않는다
   for (const { first, w, events, inputs, base } of runs) {
     const again = replay(first, inputs, w.tick); assert.equal(worldHash(again.w), worldHash(w)); assert.deepEqual(again.events, events);
     const brought = events.filter((e) => e.type === 'moved').reduce((s, e) => s + Number(e.data?.money ?? 0), 0);
-    assert.ok(Math.abs(cash(w) - base - brought) < 1, `${cash(w) - base - brought}엔 어긋남`);
+    assert.ok(Math.abs(cash(w) - base - brought) < 1, `${cash(w) - base - brought}(10원) 어긋남`);
   }
 });
 test('할 수 없는 안건만 돌려보내고, 마을에 해로운 안건은 막지 않는다', () => {

@@ -54,7 +54,7 @@ test('목표, 약속, 빚, 소문이 생겼다가 매듭지어지고, 입력만�
 });
 
 test('빌려주고 갚아도 마을의 돈은 늘거나 줄지 않는다', () => {
-  for (const { w, base, brought } of runs) assert.ok(Math.abs(cash(w) - base - brought) < 1, `${cash(w) - base - brought}엔 어긋남`);
+  for (const { w, base, brought } of runs) assert.ok(Math.abs(cash(w) - base - brought) < 1, `${cash(w) - base - brought}(10원) 어긋남`);
   const w = createWorld('m', EPOCH), [a, b] = [w.people[0]!, w.people[1]!], sum = a.money + b.money, rich = a.money; const feel = (pact: Pact): Input => ({ kind: 'feel', a: a.id, b: b.id, place: 'cafe', mood: 'plain', reason: '', cause: 1, pact });
   assert.ok(applyInput(w, feel({ kind: 'lend', from: a.id, amount: 5000, say: '빌려줄게' }), () => {})); assert.equal(a.money, rich - 5000); assert.equal(a.money + b.money, sum);
   assert.equal(applyInput(w, feel({ kind: 'lend', from: a.id, amount: 5000, say: '또' }), () => {}), false, '갚기 전에 또 빌리지 못한다');

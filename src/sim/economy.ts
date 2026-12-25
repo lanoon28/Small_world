@@ -18,9 +18,9 @@ export type Market = {
   crop: number[]; garden: number[];
   /** 마지막으로 밭을 돌본 시각 */
   tended: number;
-  /** 창고의 채소(묶음). 소라의 밭과 마을 텃밭 몫을 따로 센다 */
+  /** 창고의 채소(묶음). 순희의 밭과 마을 텃밭 몫을 따로 센다 */
   stock: { farm: number; garden: number };
-  /** 채소 한 묶음 값(10엔 단위로 받는다)과 하루에 팔리는 양의 평균 */
+  /** 채소 한 묶음 값(100원 단위로 받는다)과 하루에 팔리는 양의 평균 */
   price: number; demand: number;
   till: Record<Till, number>;
   /** 마을 밖에서 들어온 돈과 나간 돈의 합 */
@@ -44,7 +44,7 @@ export type Market = {
   marks: Record<string, number>;
 };
 
-/** 다 자란 한 칸에서 나오는 묶음 */
+/** 다 자란 한 칸에서 태오는 묶음 */
 export const YIELD = 22;
 export const BASE_PRICE = 200;
 export const USUAL: Record<Shop, number> = { cafe: 850, bakery: 480 };
@@ -246,7 +246,7 @@ export function weeklyMarket(c: Context): void {
   for (const shop of SHOPS) { const extra = m.till[shop] - 80000; if (extra > 0) { toOutside(m, draw(m, shop, extra)); m.book[shop].till -= extra; } }
   if (m.till.town < 40000) {
     m.till.town += 200000; m.flow.in += 200000;
-    log(c, 'grant', 'town', '', '현 보조금', '마을 금고가 비어 감', { data: { income: 200000 } });
+    log(c, 'grant', 'town', '', '군 보조금', '마을 금고가 비어 감', { data: { income: 200000 } });
   }
 }
 

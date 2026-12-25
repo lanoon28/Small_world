@@ -1,11 +1,12 @@
-// 아오나미 일보. 하루치 사건만 보고 기사를 쓴다. 근거 사건이 없는 문장은 싣지 않는다.
+// 윤슬나루 일보. 하루치 사건만 보고 기사를 쓴다. 근거 사건이 없는 문장은 싣지 않는다.
 import { bearing } from './sim/terra.ts';
-import { clock, heads, isPerson, nameOf, placeOf, yen } from './describe.ts';
+import { clock, heads, isPerson, nameOf, placeOf } from './describe.ts';
 import * as josa from './sim/josa.ts';
 import { DAY, DAY_START, HOUR, midnightOf } from './sim/time.ts';
 import { projectOf } from './sim/town.ts';
 import type { WeatherKind, WorldEvent } from './sim/types.ts';
 import { weatherName } from './sim/weather.ts';
+import { UNIT, won } from './sim/won.ts';
 
 export type Article = { section: string; title: string; body: string; place: string | null; events: number[] };
 export type Stats = {
@@ -16,7 +17,7 @@ export type Stats = {
   earned: number; spent: number; cafe: number; bakery: number; talks: number; kept: number; broken: number; temp: number | null;
 };
 export type Paper = { day: number; at: number; issue: number; population: number; articles: Article[]; stats: Stats;
-  /** 1면에 싣는 나나의 사진이나 유나의 그림. 그날 만든 것이 있을 때만 */
+  /** 1면에 싣는 나래의 사진이나 유나의 그림. 그날 만든 것이 있을 때만 */
   photo?: { seq: number; at: number; actor: string; place: string; data: WorldEvent['data'] } };
 
 export const dayBegins = (day: number): number => midnightOf(day) + DAY_START;
@@ -57,10 +58,10 @@ export function writePaper(day: number, events: WorldEvent[], previous: Stats | 
     found.push({ weight, section, title, body, place, events: unique(evidence) });
 
   if (moved.length) {
-    add(100, '사회', `새 이웃 ${count(moved.length)}, 아오나미로 이사`, `${names(moved.map((e) => e.actor))}. 마을 사람은 이제 모두 ${count(meta.population)}이다.`, moved[0]!.place, seqs(moved));
+    add(100, '사회', `새 이웃 ${count(moved.length)}, 윤슬나루로 이사`, `${names(moved.map((e) => e.actor))}. 마을 사람은 이제 모두 ${count(meta.population)}이다.`, moved[0]!.place, seqs(moved));
   }
   for (const e of of('bought'))
-    add(80, '인물', `${nameOf(e.actor)}, ${e.activity} 장만`, `그동안 모은 돈에서 ${josa.eul(yen(Number(e.data!.cost)))} 치렀다.`, e.place, [e.seq]);
+    add(80, '인물', `${nameOf(e.actor)}, ${e.activity} 장만`, `그동안 모은 돈에서 ${josa.eul(won(Number(e.data!.cost)))} 치렀다.`, e.place, [e.seq]);
 
   for (const e of broken.slice(0, 2)) {
     const why = e.reason === '추가 근무를 함' ? `${josa.eun(nameOf(e.actor))} 그 시간에 추가 근무를 했다.`
@@ -88,7 +89,7 @@ export function writePaper(day: number, events: WorldEvent[], previous: Stats | 
   if (!of('plague').length && of('guarded').length) add(72, '사회', '병을 피하는 저마다의 길', `${of('guarded').length}명이 어떻게 지낼지 다시 정했다.${said('guarded')}`, null, seqs(of('guarded')));
   for (const e of of('plagueend')) add(120, '사회', `${e.activity}, ${e.data!.days}일 만에 가라앉아`, `모두 ${e.data!.hit}명이 앓았다. ${Number(e.data!.dead) ? `${e.data!.dead}명이 일어나지 못했다.` : '세상을 떠난 사람은 없다.'}`, null, cause(e));
   for (const e of of('blight')) add(130, '경제', `밭에 ${e.activity}, 작물 ${e.data!.lost}% 잃어`, `${josa.ro(e.reason)} 생긴 일로 보인다.${of('sown').map((x) => ` ${josa.eun(nameOf(x.actor))} ${x.activity}.`).join('')}${said('sown')}`, 'farm', [...cause(e), ...seqs(of('sown'))]);
-  for (const e of of('blightend')) add(100, '경제', `밭이 되살아나, ${e.data!.days}일 만`, `채소 한 묶음은 지금 ${yen(Number(e.data!.price))}이다.`, 'farm', cause(e));
+  for (const e of of('blightend')) add(100, '경제', `밭이 되살아나, ${e.data!.days}일 만`, `채소 한 묶음은 지금 ${won(Number(e.data!.price))}이다.`, 'farm', cause(e));
   if (of('thinned').length > 1) add(84, '사회', `끼니를 줄인 사람 ${of('thinned').length}명`, `먹을 것이 비싸져서다.${said('thinned')}${of('fed').length ? ` ${of('fed').length}명은 이웃과 먹을 것을 나누었다.` : ''}`, null, [...seqs(of('thinned')), ...seqs(of('fed'))]);
   for (const e of of('burned')) { const h = of('lodged').find((x) => x.cause === e.seq); add(150, '사회', `${e.data!.name}, 불에 타`, `${e.reason}. ${Number(e.data!.n) ? `${e.data!.n}명이 물을 날랐다` : '불을 끄러 온 사람은 없었다'}.${h ? ` 집을 잃은 ${josa.eun(nameOf(h.other!))} ${nameOf(h.actor)}의 집에서 지낸다.` : ''}`, e.place, [...cause(e), ...(h ? [h.seq] : [])]); }
   for (const e of of('doused')) add(112, '사회', `${e.data!.name}에 불, 이웃들이 꺼`, `${String(e.data!.who || '').split(',').filter(Boolean).map(nameOf).join(', ') || '쏟아진 비'}${Number(e.data!.n) ? josa.i(String(nameOf(String(e.data!.who).split(',').at(-1)!))).slice(-1) + ' 달려와 물을 날랐다' : '가 불을 껐다'}.`, e.place, cause(e));
@@ -101,14 +102,14 @@ export function writePaper(day: number, events: WorldEvent[], previous: Stats | 
   for (const e of of('rejected')) add(74, '사회', `부결, ${e.activity}`, `${josa.i(nameOf(e.actor))} 낸 안건이다. 찬성 ${e.data!.yes}, 반대 ${e.data!.no}.`, null, cause(e));
   for (const e of of('repealed')) add(95, '사회', `규칙 폐지, ${e.activity}`, `찬성 ${e.data!.yes}, 반대 ${e.data!.no}. 이제 지키지 않아도 된다.`, null, cause(e));
   for (const e of of('proposed')) add(65, '사회', `${nameOf(e.actor)}, 마을 회의에 안건`, `‘${e.activity}’${e.data!.repeal ? ' 규칙을 없애자는 것이다' : '. ' + e.data!.terms}.${e.reason ? ` “${e.reason}”` : ''} 목요일 저녁에 표를 모은다.`, null, cause(e));
-  for (const e of of('fined').slice(0, 2)) add(56, '사회', `${nameOf(e.actor)}, 마을 규칙을 어겨`, `‘${e.activity}’. ${placeOf(e.place)}에 있다가 ${/눈에 띔$/.test(e.reason) ? '이웃의 눈에 띄었다' : '들켰다'}.${e.data!.fine ? ` 벌금은 ${yen(Number(e.data!.fine))}이다.` : ''}`, e.place, cause(e));
-  for (const e of of('taxed').slice(0, 1)) add(44, '경제', `세금 ${yen(Number(e.data!.income))} 걷혀`, `‘${e.activity}’에 따른 것이다.${of('doled').length ? ` 형편에 따라 ${yen(sum(of('doled'), 'given'))}을 나누었다.` : ''}`, null, [...seqs(of('taxed')), ...seqs(of('doled'))]);
-  for (const e of of('erected')) add(96, '사회', `${placeOf(e.place)}에 ${e.activity}`, `마을 돈 ${josa.eul(yen(Number(e.data!.cost)))} 들였다. ${josa.i(nameOf(e.actor))} 낸 안건이었다.`, e.place, cause(e));
+  for (const e of of('fined').slice(0, 2)) add(56, '사회', `${nameOf(e.actor)}, 마을 규칙을 어겨`, `‘${e.activity}’. ${placeOf(e.place)}에 있다가 ${/눈에 띔$/.test(e.reason) ? '이웃의 눈에 띄었다' : '들켰다'}.${e.data!.fine ? ` 벌금은 ${won(Number(e.data!.fine))}이다.` : ''}`, e.place, cause(e));
+  for (const e of of('taxed').slice(0, 1)) add(44, '경제', `세금 ${won(Number(e.data!.income))} 걷혀`, `‘${e.activity}’에 따른 것이다.${of('doled').length ? ` 형편에 따라 ${won(sum(of('doled'), 'given'))}을 나누었다.` : ''}`, null, [...seqs(of('taxed')), ...seqs(of('doled'))]);
+  for (const e of of('erected')) add(96, '사회', `${placeOf(e.place)}에 ${e.activity}`, `마을 돈 ${josa.eul(won(Number(e.data!.cost)))} 들였다. ${josa.i(nameOf(e.actor))} 낸 안건이었다.`, e.place, cause(e));
   for (const e of of('custom')) add(78, '바깥땅', `${placeOf(e.place)}의 새 풍습`, `‘${e.activity}’. ${e.reason ? `“${e.reason}”` : ''}`, null, cause(e));
   for (const e of of('achieved')) add(86, '인물', `${nameOf(e.actor)}, 목표를 이루다`, `‘${e.activity}’. ${Number(e.data!.days) > 0 ? `${e.data!.days}일 만이다. ` : ''}${/도움으로$/.test(e.reason) ? `${e.reason} 해냈다.` : e.reason ? `“${e.reason}”라던 일이다.` : ''}`, e.place, cause(e));
   const set = of('aimed'); if (set.length) add(48, '인물', set.length > 1 ? `새 목표를 세운 사람 ${count(set.length)}` : `${nameOf(set[0]!.actor)}, 새 목표`, set.slice(0, 3).map((e) => `${josa.eun(nameOf(e.actor))} ‘${e.activity}’`).join(', ') + (set.length > 3 ? ' 등이다.' : '를 마음에 두었다.'), null, seqs(set));
   for (const e of of('gathering')) add(83, '생활', `${placeOf(e.place)}에서 ${e.data!.town ? '마을' : `${nameOf(e.actor)}의`} 모임`, Number(e.data!.n) > 1 ? `‘${e.activity}’에 ${josa.i(count(Number(e.data!.n)))} 모였다.` : `‘${e.activity}’. 아무도 오지 않았다.`, e.place, cause(e));
-  for (const e of of('dodged')) add(80, '사회', `${nameOf(e.actor)}, 빌린 ${josa.eul(yen(Number(e.data!.amount)))} 갚지 않기로`, `${josa.i(nameOf(e.other!))} 빌려준 돈이다. 두 사람의 사이가 틀어졌다.`, null, cause(e));
+  for (const e of of('dodged')) add(80, '사회', `${nameOf(e.actor)}, 빌린 ${josa.eul(won(Number(e.data!.amount)))} 갚지 않기로`, `${josa.i(nameOf(e.other!))} 빌려준 돈이다. 두 사람의 사이가 틀어졌다.`, null, cause(e));
   const talk = of('rumor').filter((e) => !e.data!.warn); if (talk.length > 1) { const e = talk.at(-1)!; add(53, '생활', `${nameOf(String(e.data!.about))}, 사람들 입에 올라`, `“${e.activity}”라는 말이 돈다.${of('cleared').some((x) => x.actor === e.data!.about) ? ' 본인은 사실과 다르다고 했다.' : ' 확인된 것은 아니다.'}`, null, seqs(talk)); }
   for (const e of of('grown')) add(73, '인물', `${nameOf(e.actor)}, 어른이 되다`, '이 마을에서 태어나 열여덟 살이 되었다.', null, cause(e));
   for (const e of of('took')) add(90, '일터', `${nameOf(e.actor)}, ${e.activity.replace('이어받음', '이어받아')}`, `비어 있던 자리가 채워졌다.${e.data!.thought && e.reason ? ` "${e.reason}"라고 했다.` : ''}`, e.place, cause(e));
@@ -128,17 +129,17 @@ export function writePaper(day: number, events: WorldEvent[], previous: Stats | 
   for (const e of of('flood')) add(96, '바깥땅', '강물이 넘쳐 밭이 잠겨', `${e.reason.replace(/남$/, '났다')}. 채소 ${e.data!.lost}묶음어치가 쓸려 갔다.`, 'farm', cause(e));
   const rose = of('raised'); for (const e of rose.slice(0, 2)) add(77, '바깥땅', `${placeOf(e.place)}에 ${josa.i(e.activity)} 생겨`, `${e.reason}.`, null, cause(e));
   for (const e of of('wrecked').slice(0, 1)) add(79, '바깥땅', `폭풍에 ${placeOf(e.place)}의 ${josa.i(e.activity)} 무너져`, '다시 지으려면 나무와 품이 든다.', null, cause(e));
-  const back = of('returned'); if (back.length) add(91, '바깥땅', `${names(back.map((e) => e.actor))}, 아오나미로 돌아와`, `${placeOf(String(back[0]!.data!.region))}에서 살다 왔다. 떠난 까닭은 이렇다. "${back[0]!.reason}"`, null, seqs(back));
+  const back = of('returned'); if (back.length) add(91, '바깥땅', `${names(back.map((e) => e.actor))}, 윤슬나루로 돌아와`, `${placeOf(String(back[0]!.data!.region))}에서 살다 왔다. 떠난 까닭은 이렇다. "${back[0]!.reason}"`, null, seqs(back));
 
   // ── 자연 ──
   for (const e of of('extinct')) {
     const last = events.find((x) => x.seq === e.cause);
-    add(95, '자연', `${josa.i(e.data?.name ? String(e.data.name) : nameOf(e.actor))} 아오나미에서 사라졌다`, `${e.reason.replace(/죽음$/, '죽었다').replace(/잡힘$/, '잡혔다')}.${last ? ` ${last.data!.days}일을 산 ${last.activity}였다.` : ''}`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
+    add(95, '자연', `${josa.i(e.data?.name ? String(e.data.name) : nameOf(e.actor))} 윤슬나루에서 사라졌다`, `${e.reason.replace(/죽음$/, '죽었다').replace(/잡힘$/, '잡혔다')}.${last ? ` ${last.data!.days}일을 산 ${last.activity}였다.` : ''}`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   }
   for (const e of of('species'))
     add(98, '자연', `새로운 종, ${e.activity}`, `${josa.gwa(String(e.data!.from))} 더는 새끼를 낳지 못할 만큼 달라졌다. ${placeOf(e.place)} 근처에 ${heads(Number(e.data!.n))}가 산다.`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   const came = of('arrived');
-  if (came.length) add(92, '자연', came.some((e) => e.activity === '돌아옴') ? `${josa.i(nameOf(came[0]!.actor))} 다시 돌아왔다` : `${came.map((e) => nameOf(e.actor)).join(', ')} 아오나미에 자리 잡아`,
+  if (came.length) add(92, '자연', came.some((e) => e.activity === '돌아옴') ? `${josa.i(nameOf(came[0]!.actor))} 다시 돌아왔다` : `${came.map((e) => nameOf(e.actor)).join(', ')} 윤슬나루에 자리 잡아`,
     came.map((e) => `${nameOf(e.actor)} ${heads(Number(e.data!.n))}`).join(', ') + '가 새로 보인다.', came[0]!.place, seqs(came));
   for (const e of of('variant').slice(0, 1))
     add(68, '자연', `${e.activity}, 처음 태어나`, `부모에게 없던 색이다. ${placeOf(e.place)} 근처에서 태어났다.`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
@@ -158,31 +159,31 @@ export function writePaper(day: number, events: WorldEvent[], previous: Stats | 
   // ── 살림 ──
   for (const e of of('price').slice(-1)) {
     const up = Number(e.data!.percent) > 0;
-    add(85, '경제', `채소값 ${Math.abs(Number(e.data!.percent))}% ${up ? '올라' : '내려'}`, `한 묶음에 ${josa.eun(yen(Number(e.data!.price)))} ${yen(Number(e.data!.before))}이던 값에서 ${up ? '올랐다' : '내렸다'}. ${e.reason.replace(/서$/, '서다')}.`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
+    add(85, '경제', `채소값 ${Math.abs(Number(e.data!.percent))}% ${up ? '올라' : '내려'}`, `한 묶음에 ${josa.eun(won(Number(e.data!.price)))} ${won(Number(e.data!.before))}이던 값에서 ${up ? '올랐다' : '내렸다'}. ${e.reason.replace(/서$/, '서다')}.`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   }
   for (const e of of('damage').slice(-1))
     add(66, '일터', `토끼가 뜯은 작물 하루 ${e.data!.n}묶음`, `${e.reason.replace(/옴$/, '왔다').replace(/뜯음$/, '뜯었다')}.`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   for (const e of of('shut'))
     add(99, '사회', `${josa.i(placeOf(e.place))} 문을 닫았다`, `${josa.eun(isPerson(e.actor) ? nameOf(e.actor) : '맡은 이')} 일터를 잃었다. ${placeOf(e.place)} 자리는 빈 채로 남는다.`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   for (const e of of('left'))
-    add(97, '사회', `${nameOf(e.actor)}, 아오나미를 떠나`, `${/함께 떠나려고$/.test(e.reason) ? `${e.reason.replace(/떠나려고$/, '기차를 탔다')}.` : `${josa.i(nameOf(e.actor))} 기차를 타고 마을을 떠났다.`} 마을 사람은 이제 ${count(meta.population)}이다.`, e.place, [...(e.cause ? [e.cause] : []), e.seq, ...seqs(of('farewell').filter((x) => x.other === e.actor))]);
+    add(97, '사회', `${nameOf(e.actor)}, 윤슬나루를 떠나`, `${/함께 떠나려고$/.test(e.reason) ? `${e.reason.replace(/떠나려고$/, '기차를 탔다')}.` : `${josa.i(nameOf(e.actor))} 기차를 타고 마을을 떠났다.`} 마을 사람은 이제 ${count(meta.population)}이다.`, e.place, [...(e.cause ? [e.cause] : []), e.seq, ...seqs(of('farewell').filter((x) => x.other === e.actor))]);
   for (const e of of('aid').slice(0, 1))
-    add(77, '생활', `${nameOf(e.actor)}, 어려운 ${nameOf(e.other!)}에게 ${yen(Number(e.data!.given))}`, '집세를 내지 못한 이웃에게 보태 주었다.', e.place, [e.seq]);
+    add(77, '생활', `${nameOf(e.actor)}, 어려운 ${nameOf(e.other!)}에게 ${won(Number(e.data!.given))}`, '집세를 내지 못한 이웃에게 보태 주었다.', e.place, [e.seq]);
   for (const e of of('invest').slice(0, 1))
-    add(75, '가게', `${nameOf(e.actor)}, 자기 돈 ${josa.ro(yen(Number(e.data!.put)))} ${placeOf(e.place)} 살려`, '금고가 비어 급여도 대기 어렵던 가게다.', e.place, [...(e.cause ? [e.cause] : []), e.seq]);
+    add(75, '가게', `${nameOf(e.actor)}, 자기 돈 ${josa.ro(won(Number(e.data!.put)))} ${placeOf(e.place)} 살려`, '금고가 비어 급여도 대기 어렵던 가게다.', e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   for (const e of of('menu').slice(0, 1))
-    add(54, '가게', `${placeOf(e.place)}, 값을 ${josa.ro(yen(Number(e.data!.price)))}`, `전에는 ${yen(Number(e.data!.before))}이었다.${e.data!.thought ? '' : ` ${e.reason}다.`}`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
+    add(54, '가게', `${placeOf(e.place)}, 값을 ${josa.ro(won(Number(e.data!.price)))}`, `전에는 ${won(Number(e.data!.before))}이었다.${e.data!.thought ? '' : ` ${e.reason}다.`}`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   for (const e of of('hours'))
     add(82, '일터', `${placeOf(e.place)}, ${nameOf(e.actor)}의 근무 ${e.activity === '근무 줄어듦' ? '줄여' : '늘려'}`, e.data!.thought ? `하루 근무가 ${e.activity === '근무 줄어듦' ? '짧아졌다' : '길어졌다'}. ${josa.i(nameOf(e.actor))} 스스로 정했다.` : `${e.reason.replace(/서$/, '서다')}.`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   for (const e of of('hired').slice(0, 1))
     add(62, '인물', `${nameOf(e.actor)}, ${e.activity}`, e.data?.thought ? '우체국 게시판에서 찾은 일이다.' : `${e.reason.replace(/구함$/, '구했다').replace(/돌아와서$/, '돌아와서다')}.`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   for (const e of of('vote'))
-    add(88, '사회', `주민 투표, ${e.activity} 짓기로`.replace('지원금 짓기로', '지원금 나누기로').replace('심기 짓기로', '심기로').replace('열기 짓기로', '열기로').replace('다시 짓기 짓기로', '다시 짓기로'), `${e.reason.replace('고름', '골랐다')}.${quote(e)} ${josa.i(yen(Number(e.data!.cost)))} 모이면 시작한다.`, e.place || null, [...(e.cause ? [e.cause] : []), e.seq, ...seqs(of('ballot'))]);
+    add(88, '사회', `주민 투표, ${e.activity} 짓기로`.replace('지원금 짓기로', '지원금 나누기로').replace('심기 짓기로', '심기로').replace('열기 짓기로', '열기로').replace('다시 짓기 짓기로', '다시 짓기로'), `${e.reason.replace('고름', '골랐다')}.${quote(e)} ${josa.i(won(Number(e.data!.cost)))} 모이면 시작한다.`, e.place || null, [...(e.cause ? [e.cause] : []), e.seq, ...seqs(of('ballot'))]);
   for (const e of of('built'))
     add(96, '사회', String(e.data!.project).startsWith('reopen-') ? `${placeOf(e.place)}, 다시 문 열어` : projectOf(String(e.data!.project)).again ? `${e.activity} 마쳐` : `${josa.i(e.activity)} 다 지어져`, `${nameOf(e.actor)}가 ${e.data!.hours}시간을 일했다. ${e.reason}.`.replace(/(.)가 (\d)/, (_, a: string, n: string) => `${josa.i(a)} ${n}`), e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   for (const e of of('ruined')) add(79, '사회', `폭풍에 ${josa.i(e.activity)} 무너져`, '토끼가 다시 밭에 드나들 수 있게 되었다.', e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   const shared = of('share');
-  if (shared.length) add(84, '경제', `살림 지원금, 한 사람에 ${yen(Number(shared[0]!.data!.pay))}`, `${josa.i(count(shared.length))} 똑같이 받았다.`, null, seqs(shared));
+  if (shared.length) add(84, '경제', `살림 지원금, 한 사람에 ${won(Number(shared[0]!.data!.pay))}`, `${josa.i(count(shared.length))} 똑같이 받았다.`, null, seqs(shared));
   const picked = of('harvest'), reaped = sum(picked, 'n');
   if (reaped) add(24, '일터', `채소 ${reaped}묶음 거둬`, `${names(picked.map((e) => e.actor))}. 밭에서 거둔 채소는 장터와 가게로 간다.`, picked[0]!.place, seqs(picked));
 
@@ -222,14 +223,14 @@ export function writePaper(day: number, events: WorldEvent[], previous: Stats | 
   if (rents.length) {
     const late = rents.filter((e) => Number(e.data!.short) > 0);
     add(late.length ? 60 : 25, '경제', late.length ? `집세 다 내지 못한 집 ${late.length}곳` : '집세 내는 날, 모두 제때 치러',
-      late.length ? `${names(late.map((e) => e.actor))}. 돈이 모자라 일부만 냈다.` : `마을 사람들이 낸 돈은 모두 ${yen(sum(rents, 'cost'))}이다.`, null, seqs(late.length ? late : rents));
+      late.length ? `${names(late.map((e) => e.actor))}. 돈이 모자라 일부만 냈다.` : `마을 사람들이 낸 돈은 모두 ${won(sum(rents, 'cost'))}이다.`, null, seqs(late.length ? late : rents));
   }
   if (paid.length)
-    add(28, '경제', `마을이 번 돈 ${yen(stats.earned)}`, `${count(unique(paid.map((e) => e.actor)).length)}이 일했다.${compared(stats.earned, before?.earned, '엔')}`, null, seqs(paid));
+    add(28, '경제', `마을이 번 돈 ${won(stats.earned)}`, `${count(unique(paid.map((e) => e.actor)).length)}이 일했다.${compared(stats.earned * UNIT, before ? before.earned * UNIT : undefined, '원')}`, null, seqs(paid));
   const cafe = guests('cafe'), bakery = guests('bakery');
   if (cafe.length + bakery.length) {
     const [place, list, prev] = cafe.length >= bakery.length ? ['cafe', cafe, before?.cafe] as const : ['bakery', bakery, before?.bakery] as const;
-    add(35, '가게', `${placeOf(place)} 손님 ${count(list.length)}`, `${placeOf(place)}에서 쓴 돈은 ${yen(sum(list, 'cost'))}이다.${compared(list.length, prev, '명')}`, place, seqs(list));
+    add(35, '가게', `${placeOf(place)} 손님 ${count(list.length)}`, `${placeOf(place)}에서 쓴 돈은 ${won(sum(list, 'cost'))}이다.${compared(list.length, prev, '명')}`, place, seqs(list));
   }
 
   const shots = of('picture'), shot = shots.filter((e) => e.activity.endsWith('사진')).at(-1) ?? shots.at(-1);

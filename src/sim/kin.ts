@@ -1,6 +1,6 @@
 // 사람의 일생: 나이 듦, 사랑, 결혼, 아이, 은퇴, 병과 죽음. 마음을 정하는 것은 주민이고, 몸의 일은 확률이 정한다.
 import { closer } from './closer.ts';
-import { cancelPlans, cool, removePerson, won } from './decisions.ts';
+import { cancelPlans, cool, removePerson } from './decisions.ts';
 import { childOf, freeNames, type Folk } from './folk.ts';
 import * as josa from './josa.ts';
 import { finish, newPerson } from './life.ts';
@@ -12,6 +12,7 @@ import { ADULT, adults, ageOf, away, bondOf, childrenOf, CREW, grown, guardianOf
 import { civilDay, DAY, HOUR, midnightOf, weekday } from './time.ts';
 import { ready } from './town.ts';
 import { bondKey, log, now, type Context, type Person, type Question, type World } from './types.ts';
+import { won } from './won.ts';
 
 export type Kin = {
   /** 지금까지 새로 생긴 사람 수. 번호로 쓴다 */
@@ -159,8 +160,8 @@ function path(c: Context, p: Person): void {
   const free = !spouseOf(w, id) && !minors(w, id).length;
   pose(c, {
     who: id, kind: 'path', ref: t, place: homeOf(w, id), minutes: 60, fallback: open[0] ? `job:${open[0]}` : first && random({}, w.seed, `roam:${id}`) < 0.2 ? 'roam' : 'harbor',
-    options: [...open.map((role) => ({ id: `job:${role}`, label: `비어 있는 ${byId[role]!.job} 일을 이어받기` })), { id: 'harbor', label: first ? '어협에서 일하며 마을에 살기' : '어협 일을 계속하기' }, ...(free ? [{ id: 'roam', label: '마을을 떠나 넓은 곳에서 살아 보기' }] : [])],
-    facts: [first && k.parents[id] ? `나는 ${ADULT}살이 되어 어른이 되었다. 앞으로 무엇을 하며 살지 정한다.` : `나는 ${ageOf(w, id)}살이고 어협에서 일한다. 마을에 빈자리가 났다.`, ...(open.length ? [`지금 마을에서 비어 있는 일은 ${open.map((r) => byId[r]!.job).join(', ')}이다.`] : ['지금 마을에는 비어 있는 자리가 없다.']),
+    options: [...open.map((role) => ({ id: `job:${role}`, label: `비어 있는 ${byId[role]!.job} 일을 이어받기` })), { id: 'harbor', label: first ? '수협에서 일하며 마을에 살기' : '수협 일을 계속하기' }, ...(free ? [{ id: 'roam', label: '마을을 떠나 넓은 곳에서 살아 보기' }] : [])],
+    facts: [first && k.parents[id] ? `나는 ${ADULT}살이 되어 어른이 되었다. 앞으로 무엇을 하며 살지 정한다.` : `나는 ${ageOf(w, id)}살이고 수협에서 일한다. 마을에 빈자리가 났다.`, ...(open.length ? [`지금 마을에서 비어 있는 일은 ${open.map((r) => byId[r]!.job).join(', ')}이다.`] : ['지금 마을에는 비어 있는 자리가 없다.']),
       ...(k.parents[id] ? [`부모는 ${names(w, k.parents[id]!)}이다.`] : []), ...familyFact(w, id), `좋아하는 곳은 ${Object.entries(info(w, id).tastes).sort((a, b) => b[1] - a[1]).filter(([x]) => x !== 'home' && places[x]).slice(0, 2).map(([x]) => places[x]!.name).join(', ')}이다.`, '마을을 떠나면 다시 돌아오지 못한다.'].filter((x) => free || !x.startsWith('마을을 떠나면')),
   });
 }

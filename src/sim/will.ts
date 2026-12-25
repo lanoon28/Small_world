@@ -1,6 +1,5 @@
 // 주민이 스스로 품은 뜻: 목표, 만든 것, 모임, 빌린 돈, 소문. 무엇을 바랄지는 주민(LLM)이 자유롭게 쓰고, 마을은 돈과 시간과 거리만 따진다.
 import { closer } from './closer.ts';
-import { won } from './decisions.ts';
 import * as josa from './josa.ts';
 import { arrangeAt, isOpen, RENT, shiftsOn, wishOf } from './life.ts';
 import { places } from './map.ts';
@@ -10,6 +9,7 @@ import { ageOf, away, bondOf, homeOf, info, self, spouseOf } from './roles.ts';
 import { civilDay, DAY, HOUR, midnightOf, weekday } from './time.ts';
 import { ready } from './town.ts';
 import { bondKey, log, type Action, type Context, type Person, type Question, type World } from './types.ts';
+import { won } from './won.ts';
 
 export const AIMS = { make: '만들기', learn: '배우기', near: '가까워지기', gather: '모임 열기', get: '갖기' } as const;
 export type AimKind = keyof typeof AIMS;

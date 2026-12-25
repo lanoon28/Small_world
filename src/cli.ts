@@ -6,7 +6,7 @@ import { Store } from './store.ts';
 
 const store = new Store(DB);
 const [command, a, b] = process.argv.slice(2);
-const date = (unix: number) => new Date(unix * 1000).toLocaleString('ko-KR', { timeZone: 'Asia/Tokyo' });
+const date = (unix: number) => new Date(unix * 1000).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
 
 function fail(message: string): never { console.error(message); process.exit(1); }
 

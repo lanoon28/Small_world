@@ -17,7 +17,7 @@ const runs = ['a', 'c'].map((seed) => {
       if (e.type === 'moved') whole += Number(e.data!.money);
       if (['depart', 'arrive', 'activity'].includes(e.type) && e.place && !ready(w, e.place) && !(roleOf(w, e.actor) === 'riku' && w.town.plan?.id === e.place)) wrong.push(`${e.actor} → ${e.place}`);
     });
-    if (wealth(w) !== whole) { lost.push(`${h}시간째 ${wealth(w) - whole}엔`); whole = wealth(w); }
+    if (wealth(w) !== whole) { lost.push(`${h}시간째 ${wealth(w) - whole}(10원)`); whole = wealth(w); }
     for (const x of [...Object.values(w.market.till), ...Object.values(w.market.stock)]) assert.ok(x >= 0, `${seed} ${h}시간째 음수`);
     assert.ok(w.market.crop.every((x) => x >= 0 && x <= 1000));
   }

@@ -17,7 +17,7 @@ let line: Promise<unknown> = Promise.resolve();
 function inTurn<T>(work: () => Promise<T>): Promise<T> { const mine = line.then(work); line = mine.catch(() => {}); return mine; }
 
 export type Message = { role: 'system' | 'user' | 'assistant'; content: string };
-/** 글자가 나오는 대로 넘겨주며 길게 쓴다. cut은 길이 제한에 걸렸다는 뜻이다 */
+/** 글자가 태오는 대로 넘겨주며 길게 쓴다. cut은 길이 제한에 걸렸다는 뜻이다 */
 export const write = (model: string, messages: Message[], o: { limit: number; seed: number; signal: AbortSignal; hear: (text: string) => void; begin?: () => void }): Promise<{ cut: boolean }> => inTurn(async () => {
   o.signal.throwIfAborted(); o.begin?.();
   const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', signal: AbortSignal.any([o.signal, AbortSignal.timeout(180_000)]), body: JSON.stringify({ model, stream: true, think: false, keep_alive: '3m', messages, options: { temperature: 0.7, seed: o.seed, num_ctx: 4096, num_predict: o.limit } }) });

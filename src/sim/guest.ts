@@ -32,7 +32,7 @@ export const HOME = 'empty-1';
 export const GOODS: Record<string, { name: string; cost: number; shop: string }> = {
   chair: { name: '나무 의자', cost: 3200, shop: 'workshop' }, shelf: { name: '책장', cost: 5800, shop: 'workshop' }, table: { name: '낮은 탁자', cost: 4500, shop: 'workshop' },
   radio: { name: '낡은 라디오', cost: 4800, shop: 'records' }, poster: { name: '바다 포스터', cost: 900, shop: 'records' },
-  plant: { name: '작은 화분', cost: 700, shop: 'flowers' }, photo: { name: '나나의 사진', cost: 2600, shop: 'gallery' }, painting: { name: '유나의 그림', cost: 4200, shop: 'gallery' },
+  plant: { name: '작은 화분', cost: 700, shop: 'flowers' }, photo: { name: '나래의 사진', cost: 2600, shop: 'gallery' }, painting: { name: '유나의 그림', cost: 4200, shop: 'gallery' },
 };
 const GIFT: Record<string, { name: string; love: string[] }> = { fish: { name: '생선', love: ['mio', 'aoi', 'kai', 'riko'] }, veg: { name: '채소', love: ['mio', 'haru', 'shun', 'taku'] }, flower: { name: '꽃', love: ['hina', 'yuna', 'sora', 'mei', 'yui'] } };
 
