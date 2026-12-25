@@ -31,7 +31,7 @@ for (const seed of (process.argv[3] ?? 'a').split(',')) {
   }
   learnTown(w);
   const c = (k: string) => n[k] ?? 0;
-  console.log(`## ${way} ${seed} ${days}일, 돈 어긋남 ${lost}, 두 곳에 있는 사람 ${twice}, 윤슬나루 ${w.people.length}명, 온 세계 ${everyone(w)}명, 바깥에 산 사람 최대 ${most}명
+  console.log(`## ${way} ${seed} ${days}일, 돈 어긋남 ${lost}, 두 곳에 있는 사람 ${twice}, 청사포 ${w.people.length}명, 온 세계 ${everyone(w)}명, 바깥에 산 사람 최대 ${most}명
   탐험 ${c('explored')} 발견 ${c('found')} 옮겨 감 ${c('settled')} 지음 ${c('raised')} 무너짐 ${c('wrecked')} 굶주림 ${c('hunger')} 합류 ${c('joined')} 보내옴 ${c('shipment')} 편지 ${c('letter')} 폐촌 ${c('deserted')} 돌아옴 ${c('returned')} 홍수 ${c('flood')} | 이사 옴 ${c('moved')} 떠남 ${c('left')} 폐업 ${c('shut')}`);
   for (const r of w.land.found) console.log(`  ${r.name} (${r.x},${r.y}) ${KIND[survey(seed, r.x, r.y).kind]} ${r.first ? `식량 ${r.food} 나무 ${r.wood} 숲 ${r.trees} ${r.empty !== null ? '빈 마을' : ''} [${r.built.join(' ')}] ${r.people.map((s) => `${nameOf(s.id)}${ageOf(w, s.id)}`).join(' ')}` : ''}`);
   if (all) console.log(lines.join('\n'));

@@ -1,7 +1,7 @@
 // 마을 바깥의 땅. 세계의 고유 번호와 좌표만으로 정해지므로 언제 다시 가도 같은 곳이 있다. 상태를 갖지 않는다.
 import { random } from './rng.ts';
 
-/** 한 지역은 가로세로 24칸. 윤슬나루가 (0,0)이고 북쪽은 y가 작다 */
+/** 한 지역은 가로세로 24칸. 청사포가 (0,0)이고 북쪽은 y가 작다 */
 export const CELL = 24;
 export type Ground = 'deep' | 'sea' | 'sand' | 'grass' | 'forest' | 'hill' | 'peak' | 'river';
 export type Kind = 'sea' | 'isle' | 'mountain' | 'river' | 'wood' | 'plain';

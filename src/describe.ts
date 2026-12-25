@@ -82,7 +82,7 @@ export function describe(e: WorldEvent): string {
     case 'born': return `${e.activity} ${e.actor.slice(1)}번, ${e.actor[0] === 'b' ? '날개를 폄' : '태어남'}`;
     case 'died': return `${e.activity} ${e.actor.slice(1)}번, ${d.days}일을 살고 죽음`;
     case 'species': return `새로운 종, ${josa.i(String(d.name))} 갈라져 나옴`;
-    case 'extinct': return `${josa.i(d.name ? String(d.name) : who)} 윤슬나루에서 사라짐`;
+    case 'extinct': return `${josa.i(d.name ? String(d.name) : who)} 청사포에서 사라짐`;
     case 'variant': return `처음 보는 ${josa.i(e.activity)} 태어남`;
     case 'census': return `생태 관측, 꽃 ${d.flower}포기, 나비 ${d.butterfly}마리, 토끼 ${d.rabbit}마리, 여우 ${d.fox}마리`;
     case 'drought': return e.activity;
@@ -97,7 +97,7 @@ export function describe(e: WorldEvent): string {
     case 'hired': return `${who}, ${e.activity}`;
     case 'visitors': return `${place}에 바깥 손님 ${d.n}명, ${won(Number(d.income))}`;
     case 'market': return `장부 정리, 채소 한 묶음 ${won(Number(d.price))}, 창고에 ${d.stock}묶음`;
-    case 'grant': return `마을 금고에 군 보조금 ${josa.i(won(Number(d.income)))} 들어옴`;
+    case 'grant': return `마을 금고에 구청 보조금 ${josa.i(won(Number(d.income)))} 들어옴`;
     case 'vote': return `주민 투표, ${String(d.project).startsWith('reopen-') ? `${josa.eul(place)} 다시 열기로` : d.project === 'share' ? `${josa.eul(e.activity)} 나누기로` : d.project === 'bulbs' ? '마을에 꽃을 심기로' : `${josa.eul(e.activity)} 짓기로`} 함`;
     case 'started': return String(d.project).startsWith('reopen-') ? `${who}, 빈 ${josa.eul(place)} 고치기 시작함` : d.project === 'bulbs' ? `${who}, 꽃 심는 일을 맡음` : `${who}, ${e.activity} 공사를 맡음`;
     case 'built': return String(d.project).startsWith('reopen-') ? `${josa.i(place)} 다시 문을 엶` : d.project === 'bulbs' ? '마을 꽃 심기를 마침' : `${josa.i(e.activity)} 다 지어짐`;
@@ -129,7 +129,7 @@ export function describe(e: WorldEvent): string {
     case 'mourn': return `${who}, ${other}의 소식을 듣고 슬퍼함`;
     case 'funeral': return `${who}의 장례, ${count(Number(d.n))}이 함께함`;
     case 'pension': return `${who}, 연금 ${won(Number(d.pay))} 받음`;
-    case 'left': return `${josa.i(who)} 윤슬나루를 떠남`;
+    case 'left': return `${josa.i(who)} 청사포를 떠남`;
     case 'farewell': return `${josa.i(who)} 떠나는 ${josa.eul(other)} 배웅함`;
     case 'ballot': if (d.law) return `${who}, ‘${e.activity}’에 ${d.vote === 'yes' ? '찬성' : '반대'}함`; return `${who}, 투표지에 ${josa.eul(e.activity)} 적음`;
     case 'explored': return `${who}, 아무도 가 보지 않은 ${bearing(Number(d.x), Number(d.y))}으로 길을 나섬`;
@@ -144,7 +144,7 @@ export function describe(e: WorldEvent): string {
     case 'shipment': return `${place}에서 먹을 것 ${d.n}묶음을 보내옴`;
     case 'letter': return `${other}에게 ${who}의 편지가 옴`;
     case 'deserted': return `${josa.i(place)} 빈 마을이 됨`;
-    case 'returned': return `${who}, 윤슬나루로 돌아옴`;
+    case 'returned': return `${who}, 청사포로 돌아옴`;
     case 'proposed': return `${josa.i(who)} ${d.repeal ? '규칙을 없애자고 함' : '안건을 냄'}. ${e.activity}`;
     case 'lawed': return `새 규칙이 정해짐. ${e.activity}. ${d.terms}`;
     case 'rejected': return `안건이 부결됨. ${e.activity}${d.repeal ? ' 없애기' : ''}`;

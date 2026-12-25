@@ -246,7 +246,7 @@ export function weeklyMarket(c: Context): void {
   for (const shop of SHOPS) { const extra = m.till[shop] - 80000; if (extra > 0) { toOutside(m, draw(m, shop, extra)); m.book[shop].till -= extra; } }
   if (m.till.town < 40000) {
     m.till.town += 200000; m.flow.in += 200000;
-    log(c, 'grant', 'town', '', '군 보조금', '마을 금고가 비어 감', { data: { income: 200000 } });
+    log(c, 'grant', 'town', '', '구청 보조금', '마을 금고가 비어 감', { data: { income: 200000 } });
   }
 }
 

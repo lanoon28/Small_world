@@ -35,7 +35,7 @@ export function atlas({ make, get, $, map, date, personName, learn, eventItem, o
     const box = make('div', 'atlas'), canvas = make('canvas'); box.append(canvas);
     canvas.setAttribute('aria-hidden', 'true');
     const { x0, y0, w, h } = draw(canvas, d); box.style.aspectRatio = `${w} / ${h}`;
-    for (const r of [{ id: 'home', x: 0, y: 0, name: '윤슬나루', people: d.home }, ...d.regions]) {
+    for (const r of [{ id: 'home', x: 0, y: 0, name: '청사포', people: d.home }, ...d.regions]) {
       const n = r.id === 'home' ? r.people : r.people.length, b = make('button', picked === r.id ? 'here' : '');
       Object.assign(b.style, { left: `${((r.x - x0) / w) * 100}%`, top: `${((r.y - y0) / h) * 100}%`, width: `${100 / w}%`, height: `${100 / h}%` });
       b.append(make('span', '', r.name)); if (n) b.append(make('small', '', `${n}명`)); else if (r.empty) b.append(make('small', '', '빈 마을'));

@@ -1,4 +1,4 @@
-// 윤슬나루 일보. 하루치 사건만 보고 기사를 쓴다. 근거 사건이 없는 문장은 싣지 않는다.
+// 청사포 일보. 하루치 사건만 보고 기사를 쓴다. 근거 사건이 없는 문장은 싣지 않는다.
 import { bearing } from './sim/terra.ts';
 import { clock, heads, isPerson, nameOf, placeOf } from './describe.ts';
 import * as josa from './sim/josa.ts';
@@ -58,7 +58,7 @@ export function writePaper(day: number, events: WorldEvent[], previous: Stats | 
     found.push({ weight, section, title, body, place, events: unique(evidence) });
 
   if (moved.length) {
-    add(100, '사회', `새 이웃 ${count(moved.length)}, 윤슬나루로 이사`, `${names(moved.map((e) => e.actor))}. 마을 사람은 이제 모두 ${count(meta.population)}이다.`, moved[0]!.place, seqs(moved));
+    add(100, '사회', `새 이웃 ${count(moved.length)}, 청사포로 이사`, `${names(moved.map((e) => e.actor))}. 마을 사람은 이제 모두 ${count(meta.population)}이다.`, moved[0]!.place, seqs(moved));
   }
   for (const e of of('bought'))
     add(80, '인물', `${nameOf(e.actor)}, ${e.activity} 장만`, `그동안 모은 돈에서 ${josa.eul(won(Number(e.data!.cost)))} 치렀다.`, e.place, [e.seq]);
@@ -129,17 +129,17 @@ export function writePaper(day: number, events: WorldEvent[], previous: Stats | 
   for (const e of of('flood')) add(96, '바깥땅', '강물이 넘쳐 밭이 잠겨', `${e.reason.replace(/남$/, '났다')}. 채소 ${e.data!.lost}묶음어치가 쓸려 갔다.`, 'farm', cause(e));
   const rose = of('raised'); for (const e of rose.slice(0, 2)) add(77, '바깥땅', `${placeOf(e.place)}에 ${josa.i(e.activity)} 생겨`, `${e.reason}.`, null, cause(e));
   for (const e of of('wrecked').slice(0, 1)) add(79, '바깥땅', `폭풍에 ${placeOf(e.place)}의 ${josa.i(e.activity)} 무너져`, '다시 지으려면 나무와 품이 든다.', null, cause(e));
-  const back = of('returned'); if (back.length) add(91, '바깥땅', `${names(back.map((e) => e.actor))}, 윤슬나루로 돌아와`, `${placeOf(String(back[0]!.data!.region))}에서 살다 왔다. 떠난 까닭은 이렇다. "${back[0]!.reason}"`, null, seqs(back));
+  const back = of('returned'); if (back.length) add(91, '바깥땅', `${names(back.map((e) => e.actor))}, 청사포로 돌아와`, `${placeOf(String(back[0]!.data!.region))}에서 살다 왔다. 떠난 까닭은 이렇다. "${back[0]!.reason}"`, null, seqs(back));
 
   // ── 자연 ──
   for (const e of of('extinct')) {
     const last = events.find((x) => x.seq === e.cause);
-    add(95, '자연', `${josa.i(e.data?.name ? String(e.data.name) : nameOf(e.actor))} 윤슬나루에서 사라졌다`, `${e.reason.replace(/죽음$/, '죽었다').replace(/잡힘$/, '잡혔다')}.${last ? ` ${last.data!.days}일을 산 ${last.activity}였다.` : ''}`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
+    add(95, '자연', `${josa.i(e.data?.name ? String(e.data.name) : nameOf(e.actor))} 청사포에서 사라졌다`, `${e.reason.replace(/죽음$/, '죽었다').replace(/잡힘$/, '잡혔다')}.${last ? ` ${last.data!.days}일을 산 ${last.activity}였다.` : ''}`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   }
   for (const e of of('species'))
     add(98, '자연', `새로운 종, ${e.activity}`, `${josa.gwa(String(e.data!.from))} 더는 새끼를 낳지 못할 만큼 달라졌다. ${placeOf(e.place)} 근처에 ${heads(Number(e.data!.n))}가 산다.`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   const came = of('arrived');
-  if (came.length) add(92, '자연', came.some((e) => e.activity === '돌아옴') ? `${josa.i(nameOf(came[0]!.actor))} 다시 돌아왔다` : `${came.map((e) => nameOf(e.actor)).join(', ')} 윤슬나루에 자리 잡아`,
+  if (came.length) add(92, '자연', came.some((e) => e.activity === '돌아옴') ? `${josa.i(nameOf(came[0]!.actor))} 다시 돌아왔다` : `${came.map((e) => nameOf(e.actor)).join(', ')} 청사포에 자리 잡아`,
     came.map((e) => `${nameOf(e.actor)} ${heads(Number(e.data!.n))}`).join(', ') + '가 새로 보인다.', came[0]!.place, seqs(came));
   for (const e of of('variant').slice(0, 1))
     add(68, '자연', `${e.activity}, 처음 태어나`, `부모에게 없던 색이다. ${placeOf(e.place)} 근처에서 태어났다.`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
@@ -166,7 +166,7 @@ export function writePaper(day: number, events: WorldEvent[], previous: Stats | 
   for (const e of of('shut'))
     add(99, '사회', `${josa.i(placeOf(e.place))} 문을 닫았다`, `${josa.eun(isPerson(e.actor) ? nameOf(e.actor) : '맡은 이')} 일터를 잃었다. ${placeOf(e.place)} 자리는 빈 채로 남는다.`, e.place, [...(e.cause ? [e.cause] : []), e.seq]);
   for (const e of of('left'))
-    add(97, '사회', `${nameOf(e.actor)}, 윤슬나루를 떠나`, `${/함께 떠나려고$/.test(e.reason) ? `${e.reason.replace(/떠나려고$/, '기차를 탔다')}.` : `${josa.i(nameOf(e.actor))} 기차를 타고 마을을 떠났다.`} 마을 사람은 이제 ${count(meta.population)}이다.`, e.place, [...(e.cause ? [e.cause] : []), e.seq, ...seqs(of('farewell').filter((x) => x.other === e.actor))]);
+    add(97, '사회', `${nameOf(e.actor)}, 청사포를 떠나`, `${/함께 떠나려고$/.test(e.reason) ? `${e.reason.replace(/떠나려고$/, '기차를 탔다')}.` : `${josa.i(nameOf(e.actor))} 기차를 타고 마을을 떠났다.`} 마을 사람은 이제 ${count(meta.population)}이다.`, e.place, [...(e.cause ? [e.cause] : []), e.seq, ...seqs(of('farewell').filter((x) => x.other === e.actor))]);
   for (const e of of('aid').slice(0, 1))
     add(77, '생활', `${nameOf(e.actor)}, 어려운 ${nameOf(e.other!)}에게 ${won(Number(e.data!.given))}`, '집세를 내지 못한 이웃에게 보태 주었다.', e.place, [e.seq]);
   for (const e of of('invest').slice(0, 1))

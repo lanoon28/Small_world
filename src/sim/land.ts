@@ -112,7 +112,7 @@ function move(c: Context): void {
   w.land.asked[`move:${id}`] = t;
   pose(c, {
     who: id, kind: 'settle', ref: t, place: homeOf(w, id), minutes: 60, fallback: one.n > 0.42 ? live[0]!.id : 'stay',
-    options: [...live.map((r) => ({ id: r.id, label: r.people.length ? `${josa.ro(r.name)} 옮겨 가 먼저 간 이웃들과 살기` : `아무도 살지 않는 ${r.name}에 처음으로 자리 잡기` })), { id: 'stay', label: '윤슬나루에 그대로 살기' }],
+    options: [...live.map((r) => ({ id: r.id, label: r.people.length ? `${josa.ro(r.name)} 옮겨 가 먼저 간 이웃들과 살기` : `아무도 살지 않는 ${r.name}에 처음으로 자리 잡기` })), { id: 'stay', label: '청사포에 그대로 살기' }],
     facts: [...one.why, ...live.map((r) => `${r.name}: ${bearing(r.x, r.y)}으로 ${far(r)}일 거리의 ${KIND[look(w, r).kind]}.${pad(traits(look(w, r)))} ${r.people.length ? `지금 ${r.people.length}명이 산다. ${r.hungry > 3 ? '먹을 것이 모자라다고 한다.' : r.built.length > 3 ? '제법 마을 꼴을 갖추었다.' : '아직 집 몇 채뿐이다.'}` : '집도 밭도 없다.'}`),
       `옮기는 데 한 사람에 ${won(MOVE)}이 든다. 지갑에는 ${won(p.money)}이 있다. 지금 하는 일과 집은 내놓아야 한다.`, ...(mate || kids.length ? [`${[mate, ...kids].filter((x): x is string => !!x).map((x) => nm(w, x)).join(', ')}도 함께 가야 한다. 배우자가 싫다고 하면 가지 않는다.`] : [])],
   });
@@ -141,7 +141,7 @@ export function resolveLand(c: Context, q: Question): void {
     if (!r || !p || [q.who, mate].some((x) => x && (w.town.going[x] || l.trip?.who === x || w.kin.due.some((d) => d.a === x || d.b === x)))) return;
     if (mate && !q.about) { // 부부는 둘 다 가겠다고 해야 간다
       pose(c, { who: mate, about: q.who, kind: 'settle', ref: t, place: homeOf(w, mate), minutes: 40, fallback: (w.bonds[bondKey(q.who, mate)] ?? 0) > 55 ? r.id : 'stay',
-        options: [{ id: r.id, label: `함께 ${josa.ro(r.name)} 가서 살기` }, { id: 'stay', label: '윤슬나루에 남자고 말하기' }],
+        options: [{ id: r.id, label: `함께 ${josa.ro(r.name)} 가서 살기` }, { id: 'stay', label: '청사포에 남자고 말하기' }],
         facts: [`${josa.i(nm(w, q.who))} ${josa.ro(r.name)} 옮겨 가 살자고 한다.${q.reason ? ` 까닭은 "${q.reason}"이다.` : ''}`, `${r.name}: ${KIND[look(w, r).kind]}.${pad(traits(look(w, r)))} ${r.people.length ? `지금 ${r.people.length}명이 산다.` : '아무도 살지 않는다.'}`, `나는 마을에서 ${self(w, mate).job}${jobless(w, mate) ? '였지만 지금은 일이 없다' : '로 산다'}. 지갑에는 ${won(find(w, mate)!.money)}이 있다.`] });
       return;
     }
@@ -211,7 +211,7 @@ export const BUILD: Record<string, { name: string; wood: number; work: number; w
   field: { name: '밭', wood: 2, work: 7, why: '거두는 식량이 는다' },
   house: { name: '집', wood: 12, work: 12, why: '두 사람이 더 살 수 있다' },
   store: { name: '가게', wood: 18, work: 18, why: '먹을 것을 더 오래 쌓아 두고 바깥사람이 찾아온다' },
-  link: { name: '정기선과 길', wood: 26, work: 28, why: '윤슬나루와 사람과 물건이 오간다' },
+  link: { name: '정기선과 길', wood: 26, work: 28, why: '청사포와 사람과 물건이 오간다' },
   shrine: { name: '작은 사당', wood: 14, work: 16, why: '모여서 쉬고 비는 곳이 생긴다' },
 };
 export const PLAN: Record<string, string> = { food: '먹을 것 마련하기', wood: '나무 베기', plant: '나무 심기' };
@@ -332,7 +332,7 @@ function close(c: Context, r: Region, reason: string, extra: Record<string, bool
   r.empty = c.t; r.people = []; r.plan = 'food'; r.work = 0; r.hungry = 0; r.food = 0;
   r.seq = log(c, 'deserted', r.first!.by, r.id, r.name, reason, { cause: r.seq, data: { region: r.id, days: Math.floor((c.t - r.first!.at) / DAY), ...extra } });
 }
-/** 정착지를 버린다. 모두 윤슬나루로 돌아온다 */
+/** 정착지를 버린다. 모두 청사포로 돌아온다 */
 function abandon(c: Context, r: Region, reason: string, extra: Record<string, boolean> = {}): void {
   const folk = [...r.people];
   close(c, r, reason, extra);
@@ -355,7 +355,7 @@ function comeBack(c: Context, r: Region, folk: Settler[], reason: string): void 
     w.town.gone = w.town.gone.filter((g) => g.id !== s.id);
     const p = newPerson(w, s.id, t);
     w.people.push({ ...p, x: gate.x, y: gate.y, nx: gate.x, ny: gate.y, place: 'station-front', money: s.money, fatigue: 70 });
-    log(c, 'returned', s.id, 'station-front', '윤슬나루로 돌아옴', reason, { cause: r.seq, data: { region: r.id, money: s.money } });
+    log(c, 'returned', s.id, 'station-front', '청사포로 돌아옴', reason, { cause: r.seq, data: { region: r.id, money: s.money } });
     w.market.flow.in += s.money;
   }
 }
@@ -370,5 +370,5 @@ function flood(c: Context): void {
   w.market.crop = w.market.crop.map((g) => Math.round(g * 0.6));
   w.market.marks.damage = log(c, 'flood', 'town', 'farm', '밭이 물에 잠김', `${up.name}의 숲을 많이 베어 물이 불어남`, { cause: up.seq, data: { region: up.id, lost: Math.round((before * 0.4) / 1000) } });
 }
-/** 지금 온 세계에 사는 사람 수. 윤슬나루와 정착지를 더한다 */
+/** 지금 온 세계에 사는 사람 수. 청사포와 정착지를 더한다 */
 export const everyone = (w: World): number => w.people.length + w.land.found.reduce((n, r) => n + r.people.length, 0);

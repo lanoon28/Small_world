@@ -214,7 +214,7 @@ export function restore(c: Context, home: string, cause: number): void {
 
 // ── 정착지끼리의 다툼 ──
 type Side = { id: string; name: string; food: number; mouths: number; x: number; y: number };
-const sides = (w: World): Side[] => [{ id: 'home', name: '윤슬나루', food: w.market.stock.farm, mouths: w.people.length, x: 0, y: 0 }, ...w.land.found.filter((r) => r.people.length).map((r) => ({ id: r.id, name: r.name, food: r.food, mouths: eats(w, r), x: r.x, y: r.y }))];
+const sides = (w: World): Side[] => [{ id: 'home', name: '청사포', food: w.market.stock.farm, mouths: w.people.length, x: 0, y: 0 }, ...w.land.found.filter((r) => r.people.length).map((r) => ({ id: r.id, name: r.name, food: r.food, mouths: eats(w, r), x: r.x, y: r.y }))];
 const side = (w: World, id: string): Side | undefined => sides(w).find((s) => s.id === id);
 export const feudOf = (w: World, a: string, b: string) => w.woe.feuds.find((f) => (f.a === a && f.b === b) || (f.a === b && f.b === a));
 const speaker = (w: World, id: string): string | undefined => {

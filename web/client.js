@@ -690,13 +690,13 @@ async function showPaper(paper) {
   const box = $('paper');
   box.scrollTop = 0;
   if (!paper) {
-    box.replaceChildren(make('h2', '', '윤슬나루 일보'), make('p', 'meta', '첫 신문은 다음 아침 6시에 나옵니다.'));
+    box.replaceChildren(make('h2', '', '청사포 일보'), make('p', 'meta', '첫 신문은 다음 아침 6시에 나옵니다.'));
     return;
   }
   localStorage.setItem('read-paper', String(Math.max(readIssue(), paper.day)));
   $('fresh').hidden = !newest || newest.day <= readIssue();
   const d = local_date(paper.at);
-  box.replaceChildren(make('h2', '', '윤슬나루 일보'),
+  box.replaceChildren(make('h2', '', '청사포 일보'),
     make('p', 'meta', `제${paper.issue}호, ${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${'일월화수목금토'[d.getUTCDay()]}요일, 주민 ${paper.population}명`));
   if (paper.photo) {
     const f = make('figure'), s = paper.photo, t = local_date(s.at);

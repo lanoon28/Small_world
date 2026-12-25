@@ -145,7 +145,7 @@ function leaving(c: Context, p: Person): void {
   const r = self(w, p.id), friends = Object.entries(w.bonds).filter(([k, b]) => b >= 20 && k.split('|').includes(p.id)).sort((a, b) => b[1] - a[1]).map(([k]) => k.split('|').find((x) => x !== p.id)!).filter((x) => find(w, x) && x !== spouseOf(w, p.id) && !childrenOf(w, p.id).includes(x)).slice(0, 2), lost = w.kin.lost[p.id]?.at(-1), mate = spouseOf(w, p.id);
   pose(c, {
     who: p.id, kind: 'leave', ref: t, place: r.home, minutes: 60, fallback: strain + random(w.rng, w.seed, 'town') * 30 - friends.length * 5 > 42 ? 'leave' : 'stay',
-    options: [{ id: 'stay', label: '윤슬나루에 남아 더 해 보기' }, { id: 'leave', label: '짐을 싸서 마을을 떠나기' }],
+    options: [{ id: 'stay', label: '청사포에 남아 더 해 보기' }, { id: 'leave', label: '짐을 싸서 마을을 떠나기' }],
     facts: [
       `요즘 사는 일이 힘들다. 지갑에 ${won(p.money)}이 있고 매주 집세로 ${won(RENT)}이 나간다.`,
       ...(owed ? [`집세를 ${owed}주째 다 내지 못했다. ${EVICTED}주가 되면 집을 비워야 한다.`] : []),

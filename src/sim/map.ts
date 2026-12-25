@@ -17,7 +17,7 @@ export type Building = {
 export type Place = { id: string; name: string; x: number; y: number; building?: string; outdoor: boolean };
 
 export const buildings: Building[] = [
-  { id: 'station', name: '윤슬나루역', kind: 'station', x: 17, y: 6, w: 7, h: 2, floors: 1, door: [20, 8] },
+  { id: 'station', name: '청사포역', kind: 'station', x: 17, y: 6, w: 7, h: 2, floors: 1, door: [20, 8] },
   { id: 'home-aoi', name: '수아의 집', kind: 'home', x: 14, y: 12, w: 2, h: 2, floors: 2, door: [14, 14] },
   { id: 'home-yui', name: '은서의 집', kind: 'home', x: 24, y: 12, w: 2, h: 2, floors: 2, door: [24, 14] },
   { id: 'home-haru', name: '민재의 집', kind: 'home', x: 29, y: 12, w: 2, h: 2, floors: 1, door: [29, 14] },

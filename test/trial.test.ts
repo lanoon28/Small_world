@@ -115,7 +115,7 @@ test('폐업과 이주는 신문 머리에 실리고, 근거 사건이 딸려 �
   const { w, events } = wild[0]!, e = events.find((x) => x.type === 'left')!, day = Math.floor((e.at + 32400) / DAY);
   const paper = writePaper(day, events.filter((x) => Math.abs(x.at - e.at) < DAY / 2), null, { issue: 1, population: w.people.length, startedAt: EPOCH });
   const story = paper.articles.find((a) => a.events.includes(e.seq))!;
-  assert.match(story.title, /윤슬나루를 떠나/);
+  assert.match(story.title, /청사포를 떠나/);
   assert.ok(paper.articles.indexOf(story) < 3);
   const vote = events.find((x) => x.type === 'vote')!;
   assert.equal(writePaper(0, [vote], null, { issue: 1, population: 12, startedAt: 0 }).stats.spent, 0, '투표한 공사비는 주민이 쓴 돈이 아니다');

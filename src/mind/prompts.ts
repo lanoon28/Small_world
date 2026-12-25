@@ -13,7 +13,7 @@ import { fromWon, moneyIn } from '../sim/won.ts';
 
 export type Task<T> = { system: string; user: string; schema: object; limit: number; read: (raw: unknown) => T | string };
 
-const world = (): string => `윤슬나루는 한국 남쪽의 작은 바닷가 마을이다. ${['카페', '빵집', '도서관', '음반점', '우체국', '공방', '등대', '수협'].filter((x) => !shutPlaces().includes(x)).join(', ')}이 있다.${shutPlaces().map((x) => ` ${josa.i(x)} 문을 닫았다.`).join('')}`;
+const world = (): string => `청사포는 부산 해운대의 작은 포구 마을이다. ${['카페', '빵집', '도서관', '음반점', '우체국', '공방', '등대', '수협'].filter((x) => !shutPlaces().includes(x)).join(', ')}이 있다.${shutPlaces().map((x) => ` ${josa.i(x)} 문을 닫았다.`).join('')}`;
 const RULES = '모든 글은 자연스러운 한국어로만 쓴다. 한자, 일본어, 영어를 섞지 않는다. 주어진 사실에 없는 사건, 사람, 약속, 숫자를 지어내지 않는다. 답은 줄바꿈과 들여쓰기 없는 JSON 하나로만 한다.';
 
 const NOBODY = { nature: '조용하고 수수하다.', voice: '담담하게 말한다' };
@@ -258,7 +258,7 @@ export function termsTask(q: Question, d: Draft, places: { id: string; name: str
 export function customTask(q: Question, t: number, memories: Memory[], check: (x: Custom) => string | null): Task<{ option: string; reason: string; custom?: Custom }> {
   const ways = (Object.keys(WAYS) as Way[]).sort((x, y) => random({}, String(q.id), x) - random({}, String(q.id), y)), decide = ['풍습을 만든다', '두지 않는다'];
   return {
-    system: `${world()}\n너는 윤슬나루를 떠나 새 땅에 사는 ${who(q.who)}\n${RULES}`,
+    system: `${world()}\n너는 청사포를 떠나 새 땅에 사는 ${who(q.who)}\n${RULES}`,
     user: `${q.facts.join('\n')}\n\n떠오르는 기억:\n${recalled(t, memories)}\n\n이곳에서 지낸 날들에서 우러나온, 다른 데에는 없는 이곳만의 풍습 하나를 떠올린다. thing은 그 풍습에 쓰는 물건이나 먹을거리나 장소 하나, when은 언제 하는지다. 이곳의 땅과 형편에서 고르고, 인사나 나눔처럼 어디에나 있는 것은 고르지 않는다. title은 누가 언제 무엇을 하는지가 눈에 보이는 풍습의 이름으로 25자 안팎이고, "의식", "나눔", "시작" 같은 두루뭉술한 말은 쓰지 않는다. why는 어쩌다 생겼는지 한 문장, 40자 안팎이다. way는 그 풍습이 살림에 하는 일로, title과 맞는 것을 고른다.`,
     schema: object({ thing: text(20), when: text(20), title: text(40), why: text(90), decide: { type: 'string', enum: decide }, way: { type: 'string', enum: ways.map((w) => WAYS[w]) } }), limit: 240,
     read(raw) {
@@ -312,7 +312,7 @@ export function sagaTask(facts: string[], names: string[]): Task<{ title: string
       const stranger = names.find((n) => n.length > 1 && said.includes(n) && !all.includes(n)); if (stranger) return `없는 사람 ${stranger}`;
       const digits = (s: string): string[] => s.replace(/(\d),(\d)/g, '$1$2').match(/\d+/g) ?? [], made = digits(said).find((n) => !digits(all).includes(n)); if (made) return `없는 숫자 ${made}`;
       if (/(요|니다)[.!?\s]/.test(`${a.text!} `)) return '말투';
-      if (/윤슬(?!나루)|한 줄기/.test(said)) return '틀린 말';
+      if (/한 줄기/.test(said)) return '틀린 말';
       const gap = (said.match(/다음 ?날|이튿날|하루 [뒤만]|이틀|사흘|나흘|닷새|엿새|이레|열흘|보름|일주일|한 달|몇 달/g) ?? []).find((x) => !all.includes(x)); if (gap) return `틀린 사이 ${gap}`;
       return { title: clean(a.title!).replace(/\.$/, ''), text: clean(a.text!) };
     },

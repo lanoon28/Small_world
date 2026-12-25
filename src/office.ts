@@ -74,7 +74,7 @@ export class Office {
       const before: Message[] = []; let room = 2600;
       for (const s of [...this.said].reverse()) { room -= s.text.length; if (room < 0 || before.length >= 16) break; before.unshift({ role: s.who === 'you' ? 'user' : 'assistant', content: s.text }); }
       let answer = '';
-      const system = `너는 사용자의 Mac에서 도는 개인 AI다. 이름은 맥이고, 윤슬나루라는 작은 마을의 카페 창가 자리에서 사용자의 말을 듣는다. 마을 주민이 아니라 AI라는 것을 숨기지 않는다. 따뜻하지만 꾸밈없이, 보통 두세 문장으로 답하고 길게 써 달라고 할 때만 길게 쓴다. 자연스러운 한국어로 말한다. 모르는 것은 모른다고 하고 지어내지 않는다. 인터넷과 사용자의 파일은 볼 수 없다.\n지금: ${scene}`;
+      const system = `너는 사용자의 Mac에서 도는 개인 AI다. 이름은 맥이고, 청사포라는 작은 마을의 카페 창가 자리에서 사용자의 말을 듣는다. 마을 주민이 아니라 AI라는 것을 숨기지 않는다. 따뜻하지만 꾸밈없이, 보통 두세 문장으로 답하고 길게 써 달라고 할 때만 길게 쓴다. 자연스러운 한국어로 말한다. 모르는 것은 모른다고 하고 지어내지 않는다. 인터넷과 사용자의 파일은 볼 수 없다.\n지금: ${scene}`;
       await write(this.model, [{ role: 'system', content: system }, ...before, { role: 'user', content: text }], { limit: 700, seed: now() % 100000, signal, hear: (t) => { answer += t; hear(t); } });
       if (!answer.trim()) throw new Error('모델이 빈 답을 돌려주었다');
       this.said.push({ who: 'you', text, at: now() }, { who: 'mac', text: answer.trim(), at: now() }); this.said = this.said.slice(-KEEP_TALK); store(this.talkPath, this.said);

@@ -74,6 +74,6 @@ test('요일과 해 뜨는 시각', () => {
   assert.equal(weekday(planDay(EPOCH + 12 * HOUR)), 5); // 금요일
   const near = (a: number, h: number, m: number) => assert.ok(Math.abs(a - (h * HOUR + m * 60)) < 6 * 60, `${a / HOUR}`);
   const winter = sun(EPOCH), summer = sun(Date.UTC(2026, 5, 21, 3) / 1000);
-  near(winter.rise, 7, 33); near(winter.set, 17, 22);
-  near(summer.rise, 5, 15); near(summer.set, 19, 44);
+  near(winter.rise, 7, 29); near(winter.set, 17, 16);
+  near(summer.rise, 5, 8); near(summer.set, 19, 41);
 });
