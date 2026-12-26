@@ -6,10 +6,11 @@ import type { Mood } from '../sim/inputs.ts';
 import { random } from '../sim/rng.ts';
 import type { Question } from '../sim/types.ts';
 import { AIMS, type AimKind, type Pact, type Plan } from '../sim/will.ts';
-import { DAYS, WAYS, type Custom, type Effect, type Motion, type Way } from '../sim/laws.ts';
+import { DAYS, terms, WAYS, type Custom, type Effect, type Motion, type Way } from '../sim/laws.ts';
 import type { Memory } from './memory.ts';
 import { personas } from './personas.ts';
 import { fromWon, moneyIn } from '../sim/won.ts';
+import { dishOf } from '../menu.ts';
 
 export type Task<T> = { system: string; user: string; schema: object; limit: number; read: (raw: unknown) => T | string };
 
@@ -84,6 +85,7 @@ export function talkTask(s: Scene): Task<Talk> {
   const facts = [
     `${clock(s.t)}, ${placeOf(s.place)}.${/비|눈|폭풍/.test(s.weather) ? ` 밖에는 ${josa.i(s.weather)} 온다.` : ''}`,
     `화제: ${s.topic}`,
+    dishOf(s.place, s.t) && `오늘 ${placeOf(s.place)} 메뉴는 ${dishOf(s.place, s.t)}이다.`,
     s.met ? `두 사람은 약속대로 만났다. ${s.met}.` : `${josa.eun(A)} ${s.activityA}, ${josa.eun(B)} ${s.activityB} 중에 마주쳤다.`,
     s.first ? '두 사람은 오늘 처음 말을 나눈다.' : `친한 정도는 100 가운데 ${Math.round(s.bond)}이다.`,
     tieOf(s.a, s.b) && `${tieOf(s.a, s.b)}.`,
@@ -225,11 +227,15 @@ export function motionTask(q: Question, t: number, memories: Memory[], laws: { i
       if (d.decide === decide.at(-1)) return { ...base, decide: 'none' };
       if (d.decide === '있는 규칙을 없애자고 한다') { const l = laws.find((x) => x.title === d.old); return l ? { ...base, decide: 'repeal', title: l.title, repeal: l.id } : '없는 규칙'; }
       const kind = LAWS[d.kind!]?.[0]; if (!kind) return '모르는 규칙';
-      if (/방안|증진|활성화|활력|필요성|제정|논의/.test(d.title ?? '')) return '두루뭉술한 안건';
+      if (VAGUE.test(d.title ?? '')) return '두루뭉술한 안건';
+      // 있는 규칙을 없애자는 말을 새 안건으로 냈으면 그 규칙을 없애자는 안건이다
+      const bare = (s: string) => s.replace(/[^가-힣]|규칙/g, ''), end = /(없애|폐지|그만|취소|철회)[가-힣]*$/, name = bare(d.title ?? '');
+      if (end.test(name)) { const l = laws.find((x) => name.replace(end, '').startsWith(bare(x.title))); if (l) return { ...base, decide: 'repeal', title: l.title, repeal: l.id }; if (/규칙|폐지|철회/.test(d.title!)) return '없는 규칙'; }
       return badText(d.title, 3, 40) ?? { decide: 'new', why, title: clean(d.title!).replace(/\.$/, ''), kind, repeal: null };
     },
   };
 }
+const VAGUE = /방안|증진|활성화|활력|필요성|제정|논의/;
 /** 두 번째 물음: 고른 안건에 숫자를 채운다 */
 export function termsTask(q: Question, d: Draft, places: { id: string; name: string }[], check: (x: Motion) => string | null): Task<Motion> {
   const names = places.map((p) => p.name).sort((x, y) => random({}, `${q.id}${d.title}`, x) - random({}, `${q.id}${d.title}`, y)), int = (minimum: number, maximum: number) => ({ type: 'integer', minimum, maximum }), pick = (xs: string[]) => ({ type: 'string', enum: xs }), id = (n: unknown) => places.find((p) => p.name === n)?.id ?? '';
@@ -252,6 +258,24 @@ export function termsTask(q: Question, d: Draft, places: { id: string; name: str
     schema: object({ ...form, fits: pick(['같다', '다르다']) }), limit: 100,
     // 이름과 하는 일이 어긋나면 벌 없는 약속으로 낸다
     read(raw) { const x: Motion = { title: d.title, why: d.why, repeal: null, effect: (raw as Record<string, string>)?.fits === '다르다' ? { kind: 'word' } : make(raw ?? {}) }; return check(x) ?? x; },
+  };
+}
+/** 이름에 이 가운데 하나는 있어야 무엇을 하는 규칙인지 안다 */
+const CUES: Partial<Record<Effect['kind'], RegExp>> = { tax: /세금|기금|모으|걷|돈|내기/, levy: /기금|모으|걷|돈|내기|회비/, dole: /지원|주기|나눠|나누|지급|돕|돈/, feast: /모임|모이|모여|잔치|만나/, ban: /가지|자제|비우|비워|금지|막|출입|이용/, rest: /쉬|쉼|휴/, cap: /값|가격/ };
+/** 세 번째 물음: 정한 내용이 처음 바란 일과 같은지 따로 다시 보고, 내용이 그대로 드러나는 이름을 붙인다. 같은 일이 아니면 벌 없는 약속으로 낸다 */
+export function nameTask(x: Motion, check: (x: Motion) => string | null): Task<Motion> {
+  return {
+    system: `마을 회의의 서기다. 주민이 바란 일과 실제로 적힌 안건 내용을 견주고, 내용에 맞는 이름을 붙인다. ${RULES}`,
+    user: `주민이 바란 일: ${x.title}\n까닭: ${x.why}\n적힌 내용: ${terms(x.effect)}\n\ndoes에는 적힌 내용대로 하면 실제로 무슨 일이 벌어지는지 한 문장으로 적는다. same은 주민이 바란 일과 적힌 내용이 이어지는지다. 적힌 내용이 바란 일을 이루는 한 가지 길이면 "이어진다", 바란 일과 상관없거나 거꾸로면 "딴 일이다"이다. name은 적힌 내용만 보고 붙이는 안건 이름이다. 누가 들어도 무엇을 하는지 알 수 있게 20자 안팎의 "~하기" 꼴로 쓰고, 숫자는 쓰지 않는다.`,
+    schema: object({ does: text(80), same: { type: 'string', enum: ['이어진다', '딴 일이다'] }, name: text(40) }), limit: 160,
+    read(raw) {
+      const d = raw as Record<string, string>; if (d?.same === '딴 일이다') { const word: Motion = { ...x, effect: { kind: 'word' } }; return check(word) ?? word; }
+      if (x.effect.kind === 'thing') return x; // 무엇을 세우는지는 주민이 지은 이름에만 있다
+      const name = clean(String(d?.name ?? '')).replace(/\.$/, ''), bad = badText(name, 3, 40); if (bad) return bad;
+      if (VAGUE.test(name) || /\d|없애|폐지/.test(name)) return '내용이 드러나지 않는 이름';
+      if (!(CUES[x.effect.kind]?.test(name) ?? true)) return '이름과 내용이 어긋남';
+      const named: Motion = { ...x, title: name }; return check(named) ?? named;
+    },
   };
 }
 /** 바깥 정착지 사람이 떠올리는 풍습 */

@@ -60,6 +60,11 @@ export function terms(e: Effect): string {
   }
 }
 
+/** 돈이나 때만 다를 뿐 같은 일을 하는 규칙이 이미 있는지. 주민이 비슷한 안건을 되풀이하지 않게 묻는 쪽에서만 쓴다 */
+export function sameAim(w: World, e: Effect): boolean {
+  const aim = (x: Effect) => [x.kind, 'on' in x ? x.on : 'to' in x && x.kind === 'dole' ? x.to : 'shop' in x ? x.shop : 'place' in x ? x.place : ''].join();
+  return e.kind !== 'word' && e.kind !== 'thing' && w.laws.list.some((l) => aim(l.effect) === aim(e));
+}
 export function refuseMotion(w: World, x: Motion): string | null {
   const text = (s: unknown, min: number, max: number) => typeof s === 'string' && s.length >= min && s.length <= max, int = (n: number, lo: number, hi: number) => Number.isInteger(n) && n >= lo && n <= hi, e = x.effect;
   if (!text(x.title, 3, 40) || !text(x.why, 0, 100)) return '알아볼 수 없는 안건';

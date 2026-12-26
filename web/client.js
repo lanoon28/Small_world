@@ -109,16 +109,53 @@ function drawGround(p) {
 const WALLS = { home: [0xe9dcc3, 0xe3cdb4, 0xd9d8cc], shop: [0xf0e3c8, 0xe9d3b0, 0xc9d6d4], public: [0xd8d2c4, 0xcfd3d2, 0xddd0b9], station: [0xe4ddce] };
 const ROOFS = { home: [0x4f6277, 0x7c4a3e, 0x5a6b5c], shop: [0xa9533f, 0xc08a3e, 0x3f6b74], public: [0x475a6b, 0x6b5b4b, 0x506b78], station: [0x3e5a56] };
 
+/** 단층집과 도서관은 기와지붕, 이층집은 초록 방수를 칠한 옥상, 나머지는 여느 지붕 */
+const styleOf = (b) => (b.id === 'library' || (b.kind === 'home' && b.floors === 1 && b.id !== 'empty-1') ? 'tile' : b.kind === 'home' && b.floors > 1 ? 'flat' : 'plain');
+const TILE = 0x4d555e, RIDGE = 0xd9d6cc;
+/** 처마 끝이 살짝 들린 기와지붕. 기왓골은 처마에서 용마루로 올라간다 */
+function tileRoof(g, x0, x1, y0, y1, z, top) {
+  const e = .24, up = 6, xm = (x0 + x1) / 2, ym = (y0 + y1) / 2, wide = x1 - x0 >= y1 - y0, lift = (f) => up * (2 * f - 1) ** 2;
+  const a = wide ? [x0 + .3, ym] : [xm, y0 + .3], b = wide ? [x1 - .3, ym] : [xm, y1 - .3], steps = 8;
+  // 한 면: 처마의 두 끝과, 그 위로 맞닿는 용마루의 두 끝
+  const face = (c, [ax, ay], [bx, by], p, q) => {
+    const eave = (f) => at(ax + (bx - ax) * f, ay + (by - ay) * f, z - 1 + lift(f)), ridge = (f) => at(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, top);
+    quad(g, c, ...Array.from({ length: steps + 1 }, (_, i) => eave(i / steps)), ridge(1), ridge(0));
+    const rows = Math.max(4, Math.round(Math.hypot(bx - ax, by - ay) * 4));
+    for (let i = 1; i < rows; i++) { const f = i / rows; g.moveTo(...eave(f)).lineTo(...ridge(f)).stroke({ width: 2, color: shade(c, .8) }); }
+    for (let i = 0; i < steps; i++) g.moveTo(...eave(i / steps)).lineTo(...eave((i + 1) / steps)).stroke({ width: 3, color: shade(c, 1.45) });
+  };
+  const nw = [x0 - e, y0 - e], ne = [x1 + e, y0 - e], se = [x1 + e, y1 + e], sw = [x0 - e, y1 + e];
+  if (wide) { face(shade(TILE, .75), nw, ne, a, b); face(shade(TILE, .82), se, ne, b, b); face(TILE, sw, se, a, b); }
+  else { face(shade(TILE, 1.1), nw, sw, a, b); face(TILE, sw, se, b, b); face(shade(TILE, .82), se, ne, b, a); }
+  g.moveTo(...at(...a, top + 1)).lineTo(...at(...b, top + 1)).stroke({ width: 5, color: RIDGE });
+  for (const c of [a, b]) { const [sx, sy] = at(...c, top); g.rect(sx - 3, sy - 7, 6, 7).fill(shade(RIDGE, .86)); }
+}
+/** 난간을 두른 옥상과 물탱크 */
+function flatRoof(g, wall, n, x0, x1, y0, y1, z) {
+  const h = z + 6, d = .12;
+  quad(g, shade(wall, 1.06), at(x0, y0, h), at(x1, y0, h), at(x1, y1, h), at(x0, y1, h));
+  quad(g, n % 2 ? 0x4f8f68 : 0x5b9a78, at(x0 + d, y0 + d, h - 1), at(x1 - d, y0 + d, h - 1), at(x1 - d, y1 - d, h - 1), at(x0 + d, y1 - d, h - 1));
+  quad(g, shade(wall, 1.02), at(x0, y1, z), at(x1, y1, z), at(x1, y1, h), at(x0, y1, h)); quad(g, shade(wall, .82), at(x1, y1, z), at(x1, y0, z), at(x1, y0, h), at(x1, y1, h));
+  const c = n % 3 ? 0xe0b640 : 0x3f7fb5, [sx, sy] = at(x0 + .5, y0 + .5, h);
+  g.ellipse(sx, sy, 10, 5).fill(shade(c, .7)).rect(sx - 10, sy - 13, 20, 13).fill(c).rect(sx + 3, sy - 13, 7, 13).fill(shade(c, .82)).ellipse(sx, sy - 13, 10, 5).fill(shade(c, 1.15));
+}
+
 function drawBuilding(b) {
   const g = new Graphics(), glow = new Graphics();
   const n = noise(b.x, b.y);
-  const wall = WALLS[b.kind][n % WALLS[b.kind].length], roof = ROOFS[b.kind][n % ROOFS[b.kind].length];
+  const style = styleOf(b), wall = style === 'tile' ? 0xf0eadc : WALLS[b.kind][n % WALLS[b.kind].length], roof = ROOFS[b.kind][n % ROOFS[b.kind].length];
   const x0 = b.x - .42, x1 = b.x + b.w - .58, y0 = b.y - .42, y1 = b.y + b.h - .58, z = 26 * b.floors + 4;
   quad(g, wall, at(x0, y1), at(x1, y1), at(x1, y1, z), at(x0, y1, z));
   quad(g, shade(wall, .78), at(x1, y1), at(x1, y0), at(x1, y0, z), at(x1, y1, z));
+  if (style === 'tile') { // 흰 회벽에 나무 기둥
+    for (let i = 0; i <= b.w; i++) { const u = x0 + (x1 - x0) * i / b.w; quad(g, 0x7a5a40, at(u - .04, y1), at(u + .04, y1), at(u + .04, y1, z), at(u - .04, y1, z)); }
+    for (let i = 0; i <= b.h; i++) { const v = y0 + (y1 - y0) * i / b.h; quad(g, 0x644a35, at(x1, v + .04), at(x1, v - .04), at(x1, v - .04, z), at(x1, v + .04, z)); }
+  }
   // 지붕은 긴 쪽을 따라 용마루를 둔다
-  const e = .14, top = z + 22, ym = (y0 + y1) / 2, xm = (x0 + x1) / 2;
-  if (b.w >= b.h) {
+  const e = .14, top = z + (style === 'flat' ? 20 : 22), ym = (y0 + y1) / 2, xm = (x0 + x1) / 2;
+  if (style === 'tile') tileRoof(g, x0, x1, y0, y1, z, top);
+  else if (style === 'flat') flatRoof(g, wall, n, x0, x1, y0, y1, z);
+  else if (b.w >= b.h) {
     quad(g, shade(roof, .75), at(x0 - e, y0 - e, z), at(x1 + e, y0 - e, z), at(x1 - .3, ym, top), at(x0 + .3, ym, top));
     quad(g, shade(roof, .8), at(x1 + e, y0 - e, z), at(x1 + e, y1 + e, z), at(x1 - .3, ym, top));
     quad(g, roof, at(x0 - e, y1 + e, z), at(x1 + e, y1 + e, z), at(x1 - .3, ym, top), at(x0 + .3, ym, top));
@@ -203,20 +240,54 @@ function drawProps() {
   bench.zIndex = 42; things.addChild(bench);
 }
 
-/** 등대는 탑이라 따로 그린다 */
-const beam = new Graphics();
-function drawLighthouse(b) {
-  const g = new Graphics(), glow = new Graphics(), [sx, sy] = at(b.x, b.y), top = 118;
-  g.ellipse(sx, sy, 25, 12).fill(0x9b958a);
-  const band = (z0, z1, w0, w1, c) => {
+/** 정자, 장독대, 장승, 생선 말리는 덕, 방파제와 하얀 등대. 보기만 하는 것이라 길과 규칙에는 닿지 않는다 */
+function drawScenery() {
+  const put = (z, draw) => { const g = new Graphics(); draw(g); g.zIndex = z; things.addChild(g); };
+  put(54.5, (g) => { // 정자
+    const x0 = 19.6, x1 = 21.4, y0 = 33.1, y1 = 34.9;
+    quad(g, 0x8f8a80, at(x0, y1), at(x1, y1), at(x1, y1, 6), at(x0, y1, 6)); quad(g, 0x77736a, at(x1, y1), at(x1, y0), at(x1, y0, 6), at(x1, y1, 6));
+    quad(g, 0xb58a5c, at(x0, y0, 6), at(x1, y0, 6), at(x1, y1, 6), at(x0, y1, 6));
+    for (const [x, y] of [[x0 + .1, y0 + .1], [x1 - .1, y0 + .1], [x0 + .1, y1 - .1], [x1 - .1, y1 - .1]]) { const [sx, sy] = at(x, y, 6); g.rect(sx - 2, sy - 30, 5, 30).fill(0x9c4335); }
+    quad(g, 0x3f7f6d, at(x0, y1, 36), at(x1, y1, 36), at(x1, y1, 32), at(x0, y1, 32)); quad(g, 0x34695b, at(x1, y1, 36), at(x1, y0, 36), at(x1, y0, 32), at(x1, y1, 32));
+    tileRoof(g, x0, x1, y0, y1, 37, 62);
+  });
+  put(33.2, (g) => { // 장독대
+    quad(g, 0xa8a297, at(10.1, 22.1, 3), at(11.3, 22.1, 3), at(11.3, 23.4, 3), at(10.1, 23.4, 3));
+    for (const [x, y, r] of [[10.4, 22.4, 7], [10.95, 22.45, 6], [10.4, 22.95, 6], [10.95, 23.05, 8]]) { const [sx, sy] = at(x, y, 3); g.ellipse(sx, sy - r, r, r * 1.05).fill(0x6b3f2c).ellipse(sx - r * .3, sy - r * 1.2, r * .3, r * .5).fill(0x8f5a3f).ellipse(sx, sy - r * 1.95, r * .75, r * .32).fill(0x4e2d20); }
+  });
+  for (const [x, y, c] of [[19.1, 15.5, 0xa8744a], [21, 15.5, 0x96643f]]) put(x + y, (g) => { // 장승
+    const [sx, sy] = at(x, y); g.ellipse(sx, sy, 8, 4).fill({ color: 0x1d2a22, alpha: .25 }).rect(sx - 5, sy - 36, 10, 36).fill(c).rect(sx + 2, sy - 36, 3, 36).fill(shade(c, .8)).rect(sx - 8, sy - 40, 16, 5).fill(0x3a3330)
+      .rect(sx - 4, sy - 32, 3, 3).rect(sx + 1, sy - 32, 3, 3).fill(0xf6f1e2).rect(sx - 1, sy - 29, 2, 4).fill(shade(c, .65)).rect(sx - 4, sy - 23, 8, 3).fill(0xb23a2e);
+  });
+  for (const [x, y] of [[26.4, 35], [26.4, 36]]) put(x + y, (g) => { // 생선 말리는 덕
+    const [ax, ay] = at(x - .8, y), [bx, by] = at(x + .8, y); g.rect(ax - 1, ay - 22, 3, 22).rect(bx - 1, by - 22, 3, 22).fill(0x7a5c3e).moveTo(ax, ay - 20).lineTo(bx, by - 20).stroke({ width: 2, color: 0x5e4836 });
+    for (let i = 1; i < 7; i++) { const f = i / 7, sx = ax + (bx - ax) * f, sy = ay + (by - ay) * f - 19; g.poly([sx - 3, sy, sx + 3, sy, sx + 2, sy + 9, sx, sy + 12, sx - 2, sy + 9]).fill(i % 2 ? 0xe3d3bd : 0xcfdadd); }
+  });
+  put(67, (g) => { // 방파제와 테트라포드
+    const x0 = 34.6, x1 = 40.6, y0 = 34.5, y1 = 35.5;
+    for (let i = 0; i < 13; i++) { const [sx, sy] = at(x0 + .3 + i * .48, y1 + .35 + (i % 2) * .18, -2); g.poly([sx - 9, sy + 3, sx - 2, sy - 4, sx, sy - 12, sx + 3, sy - 4, sx + 10, sy + 2, sx + 2, sy + 1, sx - 1, sy + 6]).fill(i % 2 ? 0xa9adac : 0x959a9a); }
+    quad(g, 0x8b8f8e, at(x0, y1, -4), at(x1, y1, -4), at(x1, y1, 8), at(x0, y1, 8)); quad(g, 0x777c7c, at(x1, y1, -4), at(x1, y0, -4), at(x1, y0, 8), at(x1, y1, 8)); quad(g, 0xc3c4bd, at(x0, y0, 8), at(x1, y0, 8), at(x1, y1, 8), at(x0, y1, 8));
+    const [sx, sy] = at(40, 35, 8); tower(g, sx, sy, [0xf4f1e8, 0xf4f1e8, 0xf4f1e8], 0xf4f1e8, .72);
+    const lamp = new Graphics(); lamp.circle(sx, sy - 70, 16).fill({ color: 0xffe9a8, alpha: .25 }).rect(sx - 6, sy - 76, 12, 12).fill(0xffe9a8); lit.addChild(lamp);
+  });
+}
+/** 등대의 몸통. 아래에서 위로 세 띠 */
+function tower(g, sx, sy, colors, cap, k = 1) {
+  g.ellipse(sx, sy, 25 * k, 12 * k).fill(0x9b958a);
+  const band = (z0, z1, w0, w1, c) => { [z0, z1, w0, w1] = [z0 * k, z1 * k, w0 * k, w1 * k];
     g.poly([sx - w0, sy - z0, sx, sy - z0 + w0 * .45, sx + w0, sy - z0, sx + w1, sy - z1, sx, sy - z1 + w1 * .45, sx - w1, sy - z1]).fill(c);
     g.poly([sx + w0 * .2, sy - z0 + w0 * .36, sx + w0, sy - z0, sx + w1, sy - z1, sx + w1 * .2, sy - z1 + w1 * .36]).fill(shade(c, .82));
   };
-  band(0, 32, 18, 16, 0xf2eee4); band(32, 56, 16, 14, 0xc24f3b); band(56, 88, 14, 12, 0xf2eee4);
-  g.rect(sx - 15, sy - 90, 30, 4).fill(0x4a5058);
-  g.rect(sx - 8, sy - 106, 16, 17).fill(0x6d8590);
-  g.poly([sx - 11, sy - 106, sx + 11, sy - 106, sx, sy - top]).fill(0xc24f3b);
-  g.rect(sx - 3, sy - 14, 7, 16).fill(0x6a4a35);
+  band(0, 32, 18, 16, colors[0]); band(32, 56, 16, 14, colors[1]); band(56, 88, 14, 12, colors[2]);
+  g.rect(sx - 15 * k, sy - 90 * k, 30 * k, 4 * k).fill(0x4a5058).rect(sx - 8 * k, sy - 106 * k, 16 * k, 17 * k).fill(0x6d8590);
+  g.poly([sx - 11 * k, sy - 106 * k, sx + 11 * k, sy - 106 * k, sx, sy - 118 * k]).fill(cap).rect(sx - 3 * k, sy - 14 * k, 7 * k, 16 * k).fill(0x6a4a35);
+}
+
+/** 등대는 탑이라 따로 그린다. 청사포처럼 마을 쪽은 빨간 등대, 방파제 끝은 하얀 등대다 */
+const beam = new Graphics();
+function drawLighthouse(b) {
+  const g = new Graphics(), glow = new Graphics(), [sx, sy] = at(b.x, b.y), top = 118;
+  tower(g, sx, sy, [0xc8463a, 0xf2eee4, 0xc8463a], 0xc8463a);
   glow.rect(sx - 8, sy - 106, 16, 17).fill(0xffe9a8);
   beam.position.set(sx, sy - 98);
   g.zIndex = b.x + b.y;
@@ -226,6 +297,7 @@ function drawLighthouse(b) {
 
 let houses = map.buildings.filter((b) => !b.project).map((b) => (b.kind === 'lighthouse' ? drawLighthouse(b) : drawBuilding(b)));
 drawProps();
+drawScenery();
 
 /** 공터의 말뚝과 줄. 짓는 중이면 나무 뼈대가 시간만큼 올라간다 */
 function drawLot(b, done) {

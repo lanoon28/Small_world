@@ -67,7 +67,7 @@ export function picture(e, people, season) {
   } else {
     const grass = snow ? '#e6ebee' : { 봄: '#8fb268', 여름: '#6fa253', 가을: '#a9a45c', 겨울: '#9da37c' }[season];
     p.box(0, horizon, W, H - horizon, grass);
-    for (const [x, w, roofs] of [[6, 30, '#7c4a3e'], [112, 38, '#4f6277']]) { p.box(x, horizon - 14, w, 16, '#e6dac3'); p.box(x - 2, horizon - 19, w + 4, 6, roofs); for (let i = 0; i < w / 10 - 1; i++) p.box(x + 4 + i * 10, horizon - 9, 5, 5, sky.day < .4 ? '#ffce73' : '#5b7383'); }
+    for (const [x, w, roofs] of [[6, 30, '#4d555e'], [112, 38, '#4d555e']]) { p.box(x, horizon - 14, w, 16, '#e6dac3'); p.box(x - 2, horizon - 19, w + 4, 6, roofs); for (let i = 0; i < w / 10 - 1; i++) p.box(x + 4 + i * 10, horizon - 9, 5, 5, sky.day < .4 ? '#ffce73' : '#5b7383'); }
     p.box(0, 58, W, H - 58, snow ? '#dfe3e4' : '#cfc5b0'); for (let y = 62; y < H; y += 8) p.box(0, y, W, 1, snow ? '#cdd4d7' : '#bdb29b');
     p.box(76, 36, 7, 34, '#5e4836'); p.box(70, 30, 5, 3, '#5e4836'); p.box(83, 26, 8, 3, '#5e4836');
     const leaf = SEASON_LEAF[season];
@@ -76,7 +76,7 @@ export function picture(e, people, season) {
     for (let i = 0; i < Math.min(24, d.flowers); i++) { const x = roll() * W, y = 48 + roll() * 8; p.box(x, y, 1, 3, '#55713f'); p.box(x - 1, y - 1, 3, 2, ['#f6f2e6', '#f2d24e', '#ef9441', '#ee8db0', '#a883dd'][i % 5]); }
   }
   if (d.view === 'sun') { p.disc(62, 34, 13, '#ffb45c'); p.disc(62, 34, 9, '#ffe2a0'); p.box(0, horizon, W, 2, '#f2a56b'); for (let i = 0; i < 9; i++) p.box(62 - 14 + i + roll() * 6, horizon + 3 + i * 2.6, 20 - i * 1.4, 1, '#ffd69a'); }
-  if (d.view === 'roofs') [[0, '#7c4a3e', 52], [44, '#4f6277', 60], [98, '#a9533f', 62]].forEach(([x, c, w], i) => { const y = 62 + (i % 2) * 7; p.box(x, y + 16, w, 40, '#e6dac3'); for (let r = 0; r < 18; r++) p.box(x - 4 + (17 - r) * .6, y + r, w + 8 - (17 - r) * 1.2, 1, r % 5 ? c : mix(c, '#000000', .18)); for (let k = 0; k < 3; k++) p.box(x + 7 + k * 17, y + 24, 9, 8, sky.day < .4 ? '#ffce73' : '#5b7383'); });
+  if (d.view === 'roofs') [[0, '#4d555e', 52], [44, '#4f8f68', 60], [98, '#5a6068', 62]].forEach(([x, c, w], i) => { const y = 62 + (i % 2) * 7; p.box(x, y + 16, w, 40, '#e6dac3'); for (let r = 0; r < 18; r++) p.box(x - 4 + (17 - r) * .6, y + r, w + 8 - (17 - r) * 1.2, 1, r % 5 ? c : mix(c, '#000000', .18)); for (let k = 0; k < 3; k++) p.box(x + 7 + k * 17, y + 24, 9, 8, sky.day < .4 ? '#ffce73' : '#5b7383'); });
   const close = CLOSE[d.view];
   if (close) { // 가까이 담은 것. 뒤는 흐릿하게 물러난다
     p.c.globalAlpha = .38; p.box(0, 0, W, H, sky.base); p.c.globalAlpha = 1;

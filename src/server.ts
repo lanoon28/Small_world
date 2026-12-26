@@ -32,6 +32,7 @@ import { placeName as spotName, progress, savingFor } from './sim/will.ts';
 import { byId } from './sim/residents.ts';
 import { away, adults, ageOf, CREW, holder, info, self } from './sim/roles.ts';
 import { DAY, HOUR, planDay, secondOfDay, sun } from './sim/time.ts';
+import { dishOf } from './menu.ts';
 import { advance, clone, createWorld, now, RULES_VERSION, upgrade, type Person, type World, type WorldEvent } from './sim/world.ts';
 import { weatherName } from './sim/weather.ts';
 import { Store } from './store.ts';
@@ -245,7 +246,7 @@ function frame(w: World, events: WorldEvent[]) {
       };
     }),
     town: { built: Object.keys(w.town.built), things: w.laws.things.slice(-12).map((x) => ({ place: x.place, title: x.title })), plan: w.town.plan && { id: w.town.plan.id, name: projectOf(w.town.plan.id).name, state: w.town.plan.state, hours: w.town.plan.hours, of: projectOf(w.town.plan.id).hours, cost: projectOf(w.town.plan.id).cost, votes: w.town.plan.votes }, purse: w.market.till.town, gone: w.town.gone, going: Object.keys(w.town.going), poll: w.town.poll && { votes: w.town.poll.votes, left: adults(w).length - Object.keys(w.town.poll.votes).length } },
-    shop: { shut: w.market.shut, keeper: { cafe: holder(w, CREW.cafe), bakery: holder(w, CREW.bakery) }, short: w.market.short, price: vegPrice(w.market), menu: w.market.menu, cut: { cafe: w.market.cut.cafe.level, bakery: w.market.cut.bakery.level }, field: Math.round(w.market.crop.reduce((a, b) => a + b, 0) / w.market.crop.length / 10) },
+    shop: { shut: w.market.shut, keeper: { cafe: holder(w, CREW.cafe), bakery: holder(w, CREW.bakery) }, short: w.market.short, price: vegPrice(w.market), menu: w.market.menu, dish: { cafe: dishOf('cafe', now(w)), bakery: dishOf('bakery', now(w)) }, cut: { cafe: w.market.cut.cafe.level, bakery: w.market.cut.bakery.level }, field: Math.round(w.market.crop.reduce((a, b) => a + b, 0) / w.market.crop.length / 10) },
     woe: woeNow(w),
     guest: visitor(w, t),
   };

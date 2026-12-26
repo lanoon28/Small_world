@@ -12,9 +12,9 @@ import { weatherName } from '../sim/weather.ts';
 import type { Store } from '../store.ts';
 import { recall, toldBy, type Memory, type Writing } from './memory.ts';
 import { ask, has } from './ollama.ts';
-import { refuseCustom, refuseMotion, type Motion } from '../sim/laws.ts';
+import { refuseCustom, refuseMotion, sameAim, type Motion } from '../sim/laws.ts';
 import { factsOf, weave } from '../saga.ts';
-import { aimTask, choiceTask, customTask, diaryTask, motionTask, pactTask, sagaTask, termsTask, replyTask, talkTask, type Talk, type Task } from './prompts.ts';
+import { aimTask, choiceTask, customTask, diaryTask, motionTask, nameTask, pactTask, sagaTask, termsTask, replyTask, talkTask, type Talk, type Task } from './prompts.ts';
 import { won } from '../sim/won.ts';
 
 /** plain은 이름이 나와도 소문으로 치지 않을 사람. 무엇을 보았다는 소식뿐이다 */
@@ -121,12 +121,13 @@ export class Mind {
     else { const live = this.host.world().questions.find((x) => x.id === q.id); if (live && live.answer === null) this.host.commit({ kind: 'answer', id: q.id, option: q.fallback, reason: '' }, null); }
   }
 
-  /** 안건: 무엇을 낼지 먼저 정하고, 숫자는 그다음에 채운다 */
+  /** 안건: 무엇을 낼지 먼저 정하고, 숫자를 채운 다음, 바란 일과 내용이 맞는지 따로 본다 */
   private async draft(q: Question, memories: Memory[]): Promise<{ option: string; reason: string; motion?: Motion } | null> {
-    const w = this.host.world(), check = (x: Motion) => refuseMotion(this.host.world(), x), d = await this.think(motionTask(q, q.asked, memories, w.laws.list), q.id);
+    const w = this.host.world(), check = (x: Motion) => refuseMotion(this.host.world(), x) ?? (sameAim(this.host.world(), x.effect) ? '이미 같은 일을 하는 규칙이 있음' : null), d = await this.think(motionTask(q, q.asked, memories, w.laws.list), q.id);
     if (!d) return null;
     if (d.decide === 'none') return { option: 'none', reason: d.why };
-    const motion: Motion | null = d.decide === 'repeal' ? { title: d.title, why: d.why, effect: { kind: 'word' }, repeal: d.repeal } : d.kind === 'word' ? { title: d.title, why: d.why, effect: { kind: 'word' }, repeal: null } : await this.think(termsTask(q, d, spots(w).map((id) => ({ id, name: placeName(id) })), check), q.id + 1);
+    let motion: Motion | null = d.decide === 'repeal' ? { title: d.title, why: d.why, effect: { kind: 'word' }, repeal: d.repeal } : d.kind === 'word' ? { title: d.title, why: d.why, effect: { kind: 'word' }, repeal: null } : await this.think(termsTask(q, d, spots(w).map((id) => ({ id, name: placeName(id) })), check), q.id + 1);
+    if (motion && motion.repeal === null && motion.effect.kind !== 'word') motion = await this.think(nameTask(motion, check), q.id + 2) ?? { ...motion, effect: { kind: 'word' } };
     return motion && !check(motion) ? { option: d.decide, reason: d.why, motion } : null;
   }
 

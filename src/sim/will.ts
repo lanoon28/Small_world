@@ -84,7 +84,7 @@ export function progress(w: World, id: string): string {
   const g = w.will.goals[id], p = find(w, id); if (!g || !p) return '';
   if (g.kind === 'near') return `${josa.gwa(nm(w, g.with!))} 친한 정도가 ${g.from}에서 ${Math.round(bondOf(w, id, g.with!))}이 되었다`;
   if (!g.paid) return `${josa.eul(g.need || g.text)} 마련할 ${won(g.cost)} 가운데 ${won(Math.min(g.cost, Math.max(0, p.money - RENT)))}을 모았다`;
-  return g.kind === 'get' ? '손에 넣었다' : `${g.times}번 가운데 ${g.done}번 했다`;
+  return g.kind === 'get' ? '손에 넣었다' : !g.done ? '아직 시작하지 못했다' : `${g.times}번 가운데 ${g.done}번 했다`;
 }
 
 /** 써낸 목표가 이 마을에서 해 볼 수 있는 일인지. 이룰 수 있는지는 따지지 않는다 */

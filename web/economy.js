@@ -31,7 +31,7 @@ export function economy({ make, get, $, date, personName, eventItem, projectName
     out.push(make('h3', '', '가게'));
     for (const [id, name, till, what] of [['cafe', '카페', 'tillCafe', '식사'], ['bakery', '빵집', 'tillBakery', '빵']]) {
       const gone = shop.shut[id], who = shop.keeper[id];
-      out.push(gone ? row(name, `${md(gone.at)}에 문을 닫음`) : row(`${name}, ${what} ${won(shop.menu[id])}`, `금고 ${won(now[till])}, ${who ? hours[shop.cut[id]] : '맡을 사람이 없음'}`));
+      out.push(gone ? row(name, `${md(gone.at)}에 문을 닫음`) : row(`${name}, ${what} ${won(shop.menu[id])}`, `오늘은 ${shop.dish[id]}. 금고 ${won(now[till])}, ${who ? hours[shop.cut[id]] : '맡을 사람이 없음'}`));
       if (!gone && shop.short[id] > 0) out.push(make('p', 'dim small', `${shop.short[id]}일째 급여도 대기 어렵습니다. 35일이 되면 문을 닫습니다.`));
     }
     out.push(make('p', 'dim small', '값과 근무는 가게를 맡은 사람이 장부를 보고 정합니다.'));
