@@ -7,7 +7,7 @@ import { bearing, KIND, type Ground } from './sim/terra.ts';
 import type { World, WorldEvent } from './sim/types.ts';
 import { now } from './sim/world.ts';
 
-const LETTER: Record<Ground, string> = { deep: 'd', sea: 's', sand: 'a', grass: 'g', forest: 'f', hill: 'h', peak: 'p', river: 'r' };
+export const LETTER: Record<Ground, string> = { deep: 'd', sea: 's', sand: 'a', grass: 'g', forest: 'f', hill: 'h', peak: 'p', river: 'r' };
 /** 한집에 사는 사람들의 이름표. 부부가 한집이고, 다 자라지 않은 아이는 함께 온 부모의 집에 산다 */
 function hearth(w: World, id: string, near: Set<string>, up = false): string {
   const mate = spouseOf(w, id), parent = up || grown(w, id) ? undefined : w.kin.parents[id]?.find((x) => near.has(x));

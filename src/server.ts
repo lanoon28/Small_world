@@ -11,6 +11,7 @@ import { BACKUPS, DB, HOME, LOG, MUSIC, PORT } from './paths.ts';
 import { buildings, H, places, terrain, W, WILD_W } from './sim/map.ts';
 import { Albums, MOODS, SEASONS, typeOf } from './albums.ts';
 import { atlas } from './atlas.ts';
+import { sheet } from './ground.ts';
 import { LEAD, Rerun, TAIL, weave } from './saga.ts';
 import { CONDITIONS, Lab, METRICS, type Condition } from './parallel.ts';
 import { ASK_MAX, DESKS, Office, reason, SAY_MAX, type Desk } from './office.ts';
@@ -326,7 +327,7 @@ const files: Record<string, [string, string]> = {
   '/': ['web/index.html', 'text/html; charset=utf-8'],
   '/style.css': ['web/style.css', 'text/css; charset=utf-8'],
   '/client.js': ['web/client.js', 'text/javascript; charset=utf-8'],
-  ...Object.fromEntries(['eco', 'economy', 'atlas', 'far', 'parallel', 'office', 'records', 'words', 'laws', 'art', 'radio', 'visit', 'saga'].map((n): [string, [string, string]] => [`/${n}.js`, [`web/${n}.js`, 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['eco', 'economy', 'atlas', 'far', 'earth', 'rail', 'parallel', 'office', 'records', 'words', 'laws', 'art', 'radio', 'visit', 'saga'].map((n): [string, [string, string]] => [`/${n}.js`, [`web/${n}.js`, 'text/javascript; charset=utf-8']])),
   '/pixi.mjs': ['node_modules/pixi.js/dist/pixi.min.mjs', 'text/javascript; charset=utf-8'],
 };
 
@@ -472,6 +473,11 @@ const server = createServer(async (req, res) => {
     return;
   }
   if (url.pathname === '/api/rumors') { json({ parties: world.will.parties.map((x) => ({ ...x, placeName: spotName(x.place) })), works: world.will.works.slice(-30).reverse(), list: world.will.rumors.slice().reverse().map((r) => ({ ...r, truth: r.origin === null ? null : store.eventsBySeq(MAIN, [r.origin]).map(told)[0] ?? null })) }); return; }
+  if (url.pathname === '/api/ground') { // 찾아낸 곳의 땅만 보낸다
+    const id = url.searchParams.get('id'), r = id === 'home' ? { x: 0, y: 0 } : world.land.found.find((x) => x.id === id);
+    if (r) json(sheet(world.seed, r.x, r.y)); else res.writeHead(404).end();
+    return;
+  }
   if (url.pathname === '/api/land') { json(atlas(world, (r) => store.landNews(MAIN, r, 30).map(told), (seq) => store.eventsBySeq(MAIN, [seq])[0])); return; }
   if (url.pathname === '/api/pictures') {
     const who = url.searchParams.get('who');

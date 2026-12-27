@@ -6,6 +6,7 @@ import { economy } from '/economy.js';
 import { laws } from '/laws.js';
 import { atlas } from '/atlas.js';
 import { faraway, isRegion } from '/far.js';
+import { join, whose } from '/earth.js';
 import { parallel } from '/parallel.js';
 import { mac } from '/office.js';
 import { chronicle, shop } from '/records.js';
@@ -53,7 +54,8 @@ world.addChild(ground, things);
 const mark = new Graphics();
 lights.addChild(mark);
 const falling = new Graphics();
-app.stage.addChild(world, night, lights, falling);
+const earth = new Container(); // 청사포와 바깥 지역을 한데 담는다
+app.stage.addChild(earth, night, lights, falling);
 
 const diamond = (g, x, y, color) => {
   const [sx, sy] = iso(x, y);
@@ -63,7 +65,7 @@ const diamond = (g, x, y, color) => {
 const at = (x, y, z = 0) => { const [sx, sy] = iso(x, y); return [sx, sy - z]; };
 const quad = (g, color, ...pts) => g.poly(pts.flat()).fill(color);
 
-/** 마을이 지은 것과 짓는 중인 것. 강 건너와 섬은 길이 놓이기 전까지 안개에 가려 있다 */
+/** 마을이 지은 것과 짓는 중인 것. 강 건너와 섬은 길이 놓이기 전까지 풀밭으로 남아 있다 */
 let town = { built: [], things: [], burnt: [], plan: null }, grown = 50;
 const has = (id) => town.built.includes(id);
 const island = (x, y) => x >= 47 && y >= 33;
@@ -74,17 +76,16 @@ function drawGround(p) {
   const flat = { road: 0xb9b2a2, path: 0xc2ab82, plaza: 0xcfc5b0, sand: 0xe2d2a6, sea: 0x3b6e8c, rail: 0x8b8378, pier: 0x3b6e8c };
   for (let y = 0; y < map.H; y++) for (let x = 0; x < map.W; x++) {
     let t = map.terrain[y * map.W + x];
-    if (t === 'ferry') t = 'sea'; else if (t === 'bridge' && !has('bridge')) t = 'river'; else if (t === 'garden' && !has('garden')) t = 'grass';
+    if (t === 'ferry') t = 'sea'; else if (t === 'bridge' && !has('bridge')) t = 'river'; else if ((t === 'garden' && !has('garden')) || (['road', 'path', 'garden'].includes(t) && hazy(x, y))) t = 'grass';
     const lush = eco.ground().grass, fur = lush && x < map.wild ? Number(lush[y * map.wild + x]) / 9 : .8;
     let c = t === 'field' || t === 'garden' ? mix(p.field, 0x6f9a48, grown / 130) : t === 'flower' ? shade(p.grass[0], .84) : flat[t] ?? p.grass[(x + y) % 2];
     if (t === 'grass' || t === 'forest' || t === 'flower') c = mix(mix(0xb09c6c, c, .45), c, fur);
     if (!['sea', 'pier', 'river', 'bridge'].includes(t) && eco.ground().snow > .05) c = mix(c, 0xf3f5f7, Math.min(.85, eco.ground().snow));
-    if (t === 'sea') { const depth = Math.min(1, Math.max(0, (x + y - 64 - Math.max(0, Math.min(14, (x - map.wild) * 2))) / 16)); c = mix(0x5f9bae, 0x2f5f80, depth); }
+    if (t === 'sea') { c = mix(0x5f9bae, 0x2f5f80, far.earth ? far.earth.depth(x, y) : Math.min(1, Math.max(0, (x + y - 64) / 16))); }
     if (t === 'river' || t === 'bridge') c = 0x5f9bae;
-    const fog = hazy(x, y);
-    diamond(ground, x, y, fog && t !== 'sea' && t !== 'river' ? mix(c, 0x9db0ba, .6) : c);
+    if (['grass', 'flower', 'forest', 'sand', 'field'].includes(t) && far.trail.has(`${x},${y}`)) c = 0xc2ab82;
+    diamond(ground, x, y, c);
     const [sx, sy] = iso(x, y);
-    if (fog && t !== 'sea' && t !== 'river') continue;
     if (t === 'river' && noise(x, y) < 40) ground.rect(sx - 8, sy - 2, 12, 2).fill({ color: 0xffffff, alpha: .25 });
     if (t === 'bridge') {
       quad(ground, 0x6d5338, at(x - .5, y + .4, -4), at(x + .5, y + .4, -4), at(x + .5, y + .4, 4), at(x - .5, y + .4, 4));
@@ -197,6 +198,7 @@ const trees = new Container({ sortableChildren: true });
 function drawTrees(p) {
   for (const t of things.children.filter((c) => c.label === 'tree')) t.destroy();
   const plant = (x, y) => {
+    if (far.trail.has(`${x},${y}`)) return;
     const n = noise(x, y), g = new Graphics({ label: 'tree' });
     const [sx, sy] = at(x + ((n % 5) - 2) * .08, y + ((n % 7) - 3) * .06);
     const c = p.leaf[n % 3], tall = 26 + (n % 4) * 5;
@@ -208,7 +210,7 @@ function drawTrees(p) {
     } else {
       g.circle(sx, sy - tall + 6, 13).fill(shade(c, .86)).circle(sx - 3, sy - tall + 2, 10).fill(c).circle(sx - 5, sy - tall - 1, 5).fill(shade(c, 1.14));
     }
-    g.zIndex = x + y; if (hazy(x, y)) g.alpha = .4;
+    g.zIndex = x + y;
     things.addChild(g);
   };
   for (let y = 0; y < map.H; y++) for (let x = 0; x < map.W; x++) if (map.terrain[y * map.W + x] === 'forest') plant(x, y);
@@ -460,11 +462,8 @@ const HOUSE = 'empty-1';
 // ── 카메라 ────────────────────────────────────────────
 const cam = { x: 0, y: 0, zoom: 1, tx: null, ty: null };
 let followed = null;
-/** 바깥 지역을 보는 중이면 떠나올 때의 카메라 */
-let outside = null;
 const panel = () => (innerWidth > 720 ? { w: innerWidth - 352, h: innerHeight } : { w: innerWidth, h: innerHeight * .54 });
 function home() {
-  if (outside) { outside.home = true; return; } // 바깥 지역을 보는 동안에는 돌아갈 때 맞춘다
   cam.tx = null;
   // 강을 건너면 넓어진 마을이 함께 보이게 물러선다
   const wide = has('bridge');
@@ -476,7 +475,6 @@ home();
 /** 주민을 골라 따라간다. 지도를 끌면 따라가기만 멈추고 상세 정보는 남는다. */
 let selected = null, houseBox = null, room = null;
 function follow(id) {
-  if (id) homeward();
   selected = followed = id; houseBox = null; room = null;
   if (id && cam.zoom < 1.4) cam.zoom = 1.6;
   $('list').hidden = id !== null; $('detail').hidden = id === null;
@@ -489,7 +487,6 @@ function flyTo(place) {
   if (isRegion(place)) { void visitRegion(place); return; }
   const p = map.places[place];
   if (!p) return;
-  homeward();
   release();
   [cam.tx, cam.ty] = iso(p.x, p.y);
   if (cam.zoom < 1.2) cam.zoom = 1.4;
@@ -504,7 +501,7 @@ stage.onpointermove = (e) => {
   if (pointers.size === 2) {
     const other = [...pointers.values()].find((p) => p.pointerId !== e.pointerId);
     const d = (p) => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY);
-    zoomBy(d(e) / Math.max(1, d(prev)));
+    zoomBy(d(e) / Math.max(1, d(prev)), (e.clientX + other.clientX) / 2, (e.clientY + other.clientY) / 2);
   } else {
     release(); cam.tx = null;
     cam.x -= (e.clientX - prev.clientX) / cam.zoom;
@@ -517,7 +514,6 @@ stage.addEventListener('pointerup', (e) => {
   // 끌지 않고 누르기만 했으면 그 자리의 주민이나 동물을 고른다
   if (!stage.start || Math.hypot(e.clientX - stage.start[0], e.clientY - stage.start[1]) > 5 || clock === null) return;
   const v = panel(), wx = (e.clientX - v.w / 2) / cam.zoom + cam.x, wy = (e.clientY - v.h / 2) / cam.zoom + cam.y;
-  if (outside) { far.hit(wx, wy); return; }
   const who = [...people.values()].filter((p) => p.id !== 'you' && p.g.visible && Math.abs(p.g.x - wx) < 12 && wy < p.g.y + 4 && wy > p.g.y - 40)[0];
   const b = [...houses].sort((m, n) => n.z - m.z).find((h) => {
     const [sx, sy] = iso(h.x + (h.w - 1) / 2, h.y + (h.h - 1) / 2);
@@ -530,13 +526,19 @@ stage.addEventListener('pointerup', (e) => {
     followed = 'you'; visit.tap(spot, x, y); return;
   }
   if (who) { follow(who.id); return; }
+  const settler = far.hit(wx, wy);
+  if (settler) { open('atlas'); view('land'); void lands.open(settler.region.id, settler.id); return; }
   const beast = mode === 'live' && eco.hit(wx, wy);
   if (beast) { eco.openAnimal(beast); return; }
   if (b && cam.zoom > .8) { if (b.id === HOUSE) openHouse(); else openRoom(b); }
 });
 stage.onpointerup = stage.onpointercancel = (e) => { pointers.delete(e.pointerId); if (!pointers.size) stage.classList.remove('drag'); };
-const zoomBy = (f) => { cam.zoom = Math.min(4, Math.max(.35, cam.zoom * f)); };
-stage.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * .0015)); }, { passive: false });
+/** 손가락이나 포인터가 가리키는 곳을 가운데로 당기고 민다. 멀리서는 온 세계가 한눈에 든다 */
+const zoomBy = (f, x, y) => { const was = cam.zoom, v = panel(); cam.zoom = Math.min(4, Math.max(farthest(), cam.zoom * f)); if (x !== undefined && !followed && cam.tx === null) { const k = 1 / was - 1 / cam.zoom; cam.x += (x - v.w / 2) * k; cam.y += (y - v.h / 2) * k; } };
+/** 가 본 땅의 네 귀퉁이 */
+const bounds = () => { let b = [Infinity, Infinity, -Infinity, -Infinity]; for (const s of far.sheets) b = [Math.min(b[0], (s.x0 - s.y0 - s.h) * TW), Math.min(b[1], (s.x0 + s.y0) * TH), Math.max(b[2], (s.x0 + s.w - s.y0) * TW), Math.max(b[3], (s.x0 + s.w + s.y0 + s.h) * TH)]; return b; };
+const farthest = () => { const b = bounds(), v = panel(); return b[0] === Infinity ? .35 : Math.max(.09, Math.min(.35, v.w / (b[2] - b[0]), v.h / (b[3] - b[1]))); };
+stage.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); }, { passive: false });
 
 // ── 서버에서 오는 상태 ─────────────────────────────────
 let clock = null, sun = null, season = null, source = null, received = 0, interval = 1000;
@@ -727,7 +729,6 @@ function troubles(h) {
   return out;
 }
 async function openHouse() {
-  homeward();
   follow(null); open('people'); flyTo(HOUSE);
   $('list').hidden = true; $('detail').hidden = false; parts = null;
   houseBox = make('div'); $('detail').replaceChildren(houseBox, desk.office());
@@ -814,43 +815,45 @@ async function showPaper(paper) {
   turn.append(prev, next); box.append(turn);
 }
 
-const eco = ecology({ map, iso, things, Graphics, shade, make, get, $, flyTo, release: () => { homeward(); release(); }, date: local_date, cam, openTab: (...a) => open(...a) });
+const eco = ecology({ map, iso, things, Graphics, shade, make, get, $, flyTo, release, date: local_date, cam, openTab: (...a) => open(...a) });
 const lands = atlas({
-  make, get, $, map, date: local_date, personName, eventItem, here: () => far.here?.id ?? null, go: (id) => (id ? visitRegion(id) : homeward()), learn: (p) => { if (!people.has(p.id)) cast.set(p.id, { ...cast.get(p.id), ...p }); },
+  make, get, $, map, date: local_date, personName, eventItem, go: (id) => (id ? void visitRegion(id) : homeward()), eye: () => spot, learn: (p) => { if (!people.has(p.id)) cast.set(p.id, { ...cast.get(p.id), ...p }); },
   onPerson: async (p, r, li) => { const old = li.querySelector('.note'); if (old) { old.remove(); return; } const { memories, diaries } = await get(`/api/mind?id=${p.id}`), box = make('div', 'note'); box.append(make('p', 'dim small', `${local_date(p.since).getUTCMonth() + 1}월 ${local_date(p.since).getUTCDate()}일부터 ${r.name}에 삽니다.`), ...(diaries[0] ? [make('p', 'dim small', `${local_date(diaries[0].at - 3 * 3600).getUTCMonth() + 1}월 ${local_date(diaries[0].at - 3 * 3600).getUTCDate()}일, 마을에서 쓴 마지막 일기`), make('p', 'diary', diaries[0].body.text)] : []), ...(memories.length ? [make('p', 'dim small', '떠오르는 기억')] : []), ...memories.slice(0, 4).map((m) => make('p', 'small', m.text))); li.append(box); },
 });
 
-// ── 바깥 지역 가 보기 ──────────────────────────────────
-const far = faraway({ Container, Graphics, iso, at, quad, shade, mix, tileRoof, figure, make, stage: $('stage'), onPerson: (id) => { open('atlas'); view('land'); void lands.open(far.here.id, id); } });
-app.stage.addChildAt(far.scene, 1); app.stage.addChildAt(far.lights, app.stage.getChildIndex(lights) + 1);
+// ── 이어진 세계 ────────────────────────────────────────
+const solid = new Set(map.buildings.flatMap((b) => Array.from({ length: b.w * b.h }, (_, k) => `${b.x + (k % b.w)},${b.y + Math.floor(k / b.w)}`)));
+const far = faraway({
+  Container, Graphics, iso, at, quad, shade, mix, tileRoof, figure, make, join, whose, stage: $('stage'), home: world, homeThings: things, load: (id) => get(`/api/ground?id=${id}`), go: (id) => void visitRegion(id),
+  blocked: (x, y) => solid.has(`${x},${y}`), street: (x, y) => !solid.has(`${x},${y}`) && ['road', 'path', 'plaza', 'pier'].includes(map.terrain[y * map.W + x]) && !hazy(x, y), onTrail: () => { if (season) { drawGround(PALETTES[season]); drawTrees(PALETTES[season]); } },
+});
+earth.addChild(far.scene); lights.addChildAt(far.lights, 0);
+const townName = label('place land open', '청사포'); townName.onpointerdown = (e) => { e.stopPropagation(); homeward(); };
 const now_season = () => ({ name: season, palette: PALETTES[season], month: local_date(clock).getUTCMonth() + 1, snow: eco.ground().snow });
-const tell = (r) => { $('town').textContent = r ? r.name : '청사포'; $('far-note').hidden = $('return').hidden = !r; if (r) $('far-note').textContent = `${r.way}의 ${r.kind}. ${r.people.length ? `${r.people.length}명이 삽니다` : r.empty ? '모두 떠난 빈 마을입니다' : '아무도 살지 않습니다'}`; };
-let going = 0;
-/** 찾아낸 곳이면 어디든 큰 지도에 연다. 새로 발견한 곳도 서버의 목록에 오르는 대로 열린다 */
+/** 화면 한가운데가 어느 곳 위인지. 넘어가면 이름표가 바뀐다 */
+let spot = { id: 'home', x: 0, y: 0 }, told = '';
+function whereAmI() {
+  const x = (cam.x / TW + cam.y / TH) / 2, y = (cam.y / TH - cam.x / TW) / 2, s = whose(far.sheets, x, y), r = s && s.id !== 'home' ? far.regions().find((q) => q.id === s.id) : null;
+  spot = { id: s?.id ?? null, x: s ? (x - s.x0) / s.w : 0, y: s ? (y - s.y0) / s.h : 0 }; lands.mark();
+  const name = r ? r.name : s || !far.earth ? '청사포' : '가 보지 않은 곳', note = r ? `${r.way}의 ${r.kind}. ${r.people.length ? `${r.people.length}명이 삽니다` : r.empty ? '모두 떠난 빈 마을입니다' : '아무도 살지 않습니다'}` : name === '청사포' ? '' : '아직 아무도 다녀오지 않아 안개에 덮여 있습니다', key = name + note;
+  if (key === told) return; told = key; $('town').textContent = name; $('far-note').textContent = note; $('far-note').hidden = $('return').hidden = !note;
+}
+/** 바깥 지역의 살림은 하루에 한 번 바뀐다. 새로 찾아낸 곳은 목록에 오르는 대로 땅이 이어진다 */
+let learning = null;
+const learn = () => (learning ??= get('/api/land').then((d) => far.learn(d.regions)).catch(() => { /* 다음 번에 다시 받는다 */ }).finally(() => { learning = null; }));
+void learn().then(() => { if (season) drawGround(PALETTES[season]); }); setInterval(() => { if (!document.hidden) void learn(); }, 30_000);
+/** 이어진 땅을 따라 그곳으로 화면을 옮긴다 */
 async function visitRegion(id) {
-  const n = ++going, r = (await get('/api/land')).regions.find((x) => x.id === id);
-  if (n !== going || !r || clock === null) return;
+  if (!far.regions().some((r) => r.id === id)) await learn();
+  const r = far.regions().find((x) => x.id === id); if (!r) return;
   if (visit.active) stopVisit();
   if (mode !== 'live') connect('live');
-  const fresh = far.here?.id !== id;
-  outside ??= { x: cam.x, y: cam.y, zoom: cam.zoom, home: false };
-  if (selected) { selected = null; parts = null; $('list').hidden = false; $('detail').hidden = true; } followed = null; pinned = null;
-  far.show(r, now_season()); tell(r);
-  world.visible = lights.visible = false; $('labels').hidden = true;
-  // 집이 있으면 가까이, 빈 땅이면 멀리서 본다
-  if (fresh) { [cam.x, cam.y] = far.centre(); cam.tx = null; const v = panel(); const near = r.first ? 1 : 2.4; cam.zoom = Math.min(2, Math.max(.45, Math.min(v.w / (640 * near), v.h / (420 * near)))); if (innerWidth <= 720) cam.y -= 60 / cam.zoom; }
-  lands.mark();
+  release(); pinned = null; if (selected) { selected = null; parts = null; $('list').hidden = false; $('detail').hidden = true; }
+  const s = far.sheets.find((x) => x.id === id), v = panel(), to = far.centre(id) ?? iso(s.x0 + s.w / 2, s.y0 + s.h / 2), near = r.first ? 1 : 2.2;
+  cam.zoom = Math.min(1.6, Math.max(.4, Math.min(v.w / (700 * near), v.h / (460 * near)))); [cam.tx, cam.ty] = to; if (innerWidth <= 720) cam.ty -= 50 / cam.zoom;
 }
-function homeward() {
-  going++; if (!outside) return;
-  const was = outside; outside = null; far.hide(); tell(null);
-  world.visible = lights.visible = true; $('labels').hidden = false;
-  Object.assign(cam, { x: was.x, y: was.y, zoom: was.zoom, tx: null }); if (was.home) home();
-  lands.mark();
-}
+function homeward() { release(); const was = [cam.x, cam.y]; home(); [cam.tx, cam.ty, cam.x, cam.y] = [cam.x, cam.y, ...was]; }
 $('return').onclick = homeward;
-/** 정착지의 살림은 하루에 한 번 바뀐다. 보고 있는 동안에만 새로 받는다 */
-setInterval(async () => { const id = far.here?.id; if (!id || document.hidden) return; try { const d = await get('/api/land'), r = d.regions.find((x) => x.id === id); if (r && far.here?.id === id) { far.show(r, now_season()); tell(r); } } catch { /* 다음 번에 다시 받는다 */ } }, 20_000);
 const lab = parallel({ make, get, $, date: local_date, notice });
 function view(which) { for (const k of ['land', 'lab']) { $(k).hidden = k !== which; $(`show-${k}`).setAttribute('aria-pressed', String(k === which)); } void (which === 'lab' ? lab : lands).open(); }
 $('show-land').onclick = () => view('land'); $('show-lab').onclick = () => view('lab');
@@ -869,7 +872,6 @@ function albumOf(list) {
   return box;
 }
 function openRoom(b) {
-  homeward();
   follow(null); open('people');
   $('list').hidden = true; $('detail').hidden = false; parts = null;
   const back = make('button', 'back', '← 주민 목록'), h = make('h2'), view = make('div', 'room'), who = make('div'); back.onclick = () => follow(null);
@@ -1009,7 +1011,7 @@ function receive(f, first) {
   if (season && (f.eco || redraw)) drawGround(PALETTES[season]);
   if (season && redraw) drawTrees(PALETTES[season]);
   if (next !== season) { season = next; drawGround(PALETTES[season]); drawTrees(PALETTES[season]); }
-  if (far.here) far.show(far.here, now_season());
+  far.dress(now_season()); if (f.events.some((e) => isRegion(e.data?.region))) void learn();
   // 새 신문은 아침 6시에 나온다
   if (mode === 'live' && (first || (hm(f.t).startsWith('06:0') && f.t - latest > 120))) { latest = f.t; checkPaper(); }
 }
@@ -1045,8 +1047,7 @@ function replayed(m) {
 }
 
 function connect(next, more = '') {
-  if (next !== 'live') homeward();
-  mode = next; if (next !== 'scene') { clearTimeout(reel?.timer); if (reel) { reel = null; home(); } }
+  mode = next; far.veil(next !== 'live'); if (next !== 'live' && spot.id !== 'home') home(); if (next !== 'scene') { clearTimeout(reel?.timer); if (reel) { reel = null; home(); } }
   source?.close();
   if (mode !== 'live' && visit.active) stopVisit();
   for (const b of document.querySelectorAll('nav [data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
@@ -1063,7 +1064,7 @@ for (const b of document.querySelectorAll('nav [data-mode]')) b.onclick = () => 
 // ── 주민 모드와 라디오 ─────────────────────────────────
 const visit = visitor({
   make, $, map, people, placeName, personName, notice, get, sky: airNow,
-  onStart() { homeward(); if (mode !== 'live') connect('live'); followed = 'you'; if (cam.zoom < 1.4) cam.zoom = 1.6; $('become').setAttribute('aria-pressed', 'true'); document.body.classList.add('visiting'); },
+  onStart() { if (mode !== 'live') connect('live'); followed = 'you'; if (cam.zoom < 1.4) cam.zoom = 1.6; $('become').setAttribute('aria-pressed', 'true'); document.body.classList.add('visiting'); },
   onStop: () => stopVisit(),
 });
 function stopVisit() { visit.stop(); if (followed === 'you') followed = null; $('become').setAttribute('aria-pressed', 'false'); document.body.classList.remove('visiting'); }
@@ -1125,17 +1126,21 @@ app.ticker.add(() => {
   }
   const wet = sky === 'rain' || sky === 'storm' || sky === 'snow';
   for (const p of people.values()) p.umbrella.visible = wet;
+  if (far.earth && !followed && cam.tx === null) { // 아는 땅에서 너무 벗어나지 않게 붙든다
+    const b = bounds(), v = panel(), hold = (at, lo, hi, half) => { const a = lo + half * .2, z = hi - half * .2; return half * 2 > hi - lo ? at + ((lo + hi) / 2 - at) * .2 : Math.min(z, Math.max(a, at)); };
+    cam.x = hold(cam.x, b[0], b[2], v.w / 2 / cam.zoom); cam.y = hold(cam.y, b[1], b[3], v.h / 2 / cam.zoom);
+  }
   if (cam.tx !== null) { cam.x += (cam.tx - cam.x) * .1; cam.y += (cam.ty - cam.y) * .1; }
   if (followed && shown.has(followed)) { const t = shown.get(followed); cam.x += (t[0] - cam.x) * .12; cam.y += (t[1] - cam.y) * .12; }
 
   const v = panel(), ox = v.w / 2 - cam.x * cam.zoom, oy = v.h / 2 - cam.y * cam.zoom;
-  for (const c of [world, lights, far.scene, far.lights]) { c.position.set(ox, oy); c.scale.set(cam.zoom); }
+  for (const c of [earth, lights]) { c.position.set(ox, oy); c.scale.set(cam.zoom); }
 
   const { day, glow } = daylight();
   const ambient = mix(mix(0x3d4c7d, 0xffffff, day), 0xffa877, glow * .55);
   const gloom = { clear: 1, cloudy: .9, rain: .74, snow: .88, storm: .55 }[sky];
   night.clear().rect(0, 0, app.screen.width, app.screen.height).fill(mix(0x1c2738, ambient, gloom));
-  app.renderer.background.color = outside ? far.fog : 0x2f5f80;
+  app.renderer.background.color = far.fog;
   lit.alpha = Math.max(1 - day, sky === 'storm' ? .8 : sky === 'rain' ? .35 : 0);
   const turn = performance.now() / 2600;
   beam.clear();
@@ -1145,20 +1150,22 @@ app.ticker.add(() => {
   mark.clear();
   if (pin) { const [mx, my] = iso(pin.x, pin.y), k = (performance.now() / 900) % 1; mark.ellipse(mx, my, 14 + k * 34, 7 + k * 17).stroke({ color: 0xffe2a0, width: 3, alpha: 1 - k }); }
   const put = (el, sx, sy) => { el.style.transform = `translate(${Math.round(sx * cam.zoom + ox)}px, ${Math.round(sy * cam.zoom + oy)}px) translate(-50%, -100%)`; };
-  if (outside) { far.animate(before + (clock - before) * f, { dark: lit.alpha, sky, put, zoom: cam.zoom }); return; }
+  far.animate(before + (clock - before) * f, [cam.x - v.w / 2 / cam.zoom, cam.y - v.h / 2 / cam.zoom, cam.x + v.w / 2 / cam.zoom, cam.y + v.h / 2 / cam.zoom], { dark: lit.alpha, sky, put, zoom: cam.zoom });
+  whereAmI();
   const awake = (b) => [...people.values()].some((p) => p.state.inside && p.state.place === b.id && p.state.kind !== 'sleep');
   for (const b of houses) b.glow.visible = !town.burnt?.includes(b.id) && (b.kind === 'station' || awake(b));
   beam.visible = houses.some((b) => b.kind === 'lighthouse' && b.glow.visible);
 
+  const small = cam.zoom < .35; townName.hidden = !small; if (small) { const n = `청사포 · ${live?.people.length ?? 0}명`; if (townName.textContent !== n) townName.textContent = n; put(townName, ...at(26, 20, 60)); }
   for (const { b, el } of placeLabels) {
     const inside = [...people.values()].filter((p) => p.state.inside && p.state.place === b.id);
     const name = shutAt(b.id) ? `${b.name} · 폐업` : placeName(b.id), text = inside.length ? `${name} · ${inside.map((p) => personName(p.id)).join(', ')}` : name;
     if (el.textContent !== text) el.textContent = text;
-    el.hidden = b.kind === 'home' && cam.zoom < (inside.length ? .75 : 1);
+    el.hidden = small || (b.kind === 'home' && cam.zoom < (inside.length ? .75 : 1));
     const [sx, sy] = at(b.x + (b.w - 1) / 2, b.y + (b.h - 1) / 2, b.top + 4);
     put(el, sx, sy);
   }
-  for (const p of people.values()) { p.el.hidden = p.state.inside; put(p.el, shown.get(p.id)[0], shown.get(p.id)[1] - 36 * p.g.scale.y); }
+  for (const p of people.values()) { p.el.hidden = small || p.state.inside; put(p.el, shown.get(p.id)[0], shown.get(p.id)[1] - 36 * p.g.scale.y); }
   const speaker = people.get(speak(performance.now()));
   bubble.style.visibility = speaker ? '' : 'hidden';
   if (speaker) {

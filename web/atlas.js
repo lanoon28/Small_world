@@ -2,11 +2,11 @@
 const COLOR = { d: '#1d4460', s: '#2f6886', a: '#d9c68f', g: '#7fa05c', f: '#4a7448', h: '#8c8461', p: '#b9b6ac', r: '#5b9fc0' };
 const HOME = { grass: 'g', garden: 'g', field: 'g', flower: 'g', forest: 'f', road: 'a', path: 'a', plaza: 'a', rail: 'a', sand: 'a', pier: 'a', bridge: 'a', sea: 's', ferry: 's', river: 'r' };
 const N = 24;
-export function atlas({ make, get, $, map, date, personName, learn, eventItem, onPerson, here, go }) {
+export function atlas({ make, get, $, map, date, personName, learn, eventItem, onPerson, eye, go }) {
   const md = (t) => { const d = date(t); return `${d.getUTCFullYear()}. ${d.getUTCMonth() + 1}. ${d.getUTCDate()}.`; };
   const row = (a, b) => { const d = make('div', 'row'); d.append(make('span', '', a), make('span', 'dim', b)); return d; };
   const bar = (f) => { const b = make('div', 'bar money'), i = make('i'); i.style.width = `${Math.max(0, Math.min(1, f)) * 100}%`; b.append(i); return b; };
-  let picked = null, data = null, asked = 0;
+  let picked = null, data = null, asked = 0, dot = null, frame = null;
 
   function draw(canvas, d) {
     const spots = [{ x: 0, y: 0, home: true }, ...d.regions], xs = spots.map((r) => r.x), ys = spots.map((r) => r.y);
@@ -28,20 +28,21 @@ export function atlas({ make, get, $, map, date, personName, learn, eventItem, o
         g.fillStyle = r.empty ? '#5d574c' : '#f1e6cf'; g.fillRect(px - 1, py, 2, 1); if (!r.empty) { g.fillStyle = '#b5523f'; g.fillRect(px - 1, py - 1, 2, 1); }
       }
     }
-    return { x0, y0, w, h };
+    frame = { x0, y0, w, h, spots }; return frame;
   }
 
   function chart(d) {
     const box = make('div', 'atlas'), canvas = make('canvas'); box.append(canvas);
     canvas.setAttribute('aria-hidden', 'true');
     const { x0, y0, w, h } = draw(canvas, d); box.style.aspectRatio = `${w} / ${h}`;
+    dot = make('i', 'eye'); dot.setAttribute('aria-hidden', 'true'); box.append(dot);
     for (const r of [{ id: 'home', x: 0, y: 0, name: '청사포', people: d.home }, ...d.regions]) {
       const n = r.id === 'home' ? r.people : r.people.length, b = make('button', picked === r.id ? 'here' : '');
       Object.assign(b.style, { left: `${((r.x - x0) / w) * 100}%`, top: `${((r.y - y0) / h) * 100}%`, width: `${100 / w}%`, height: `${100 / h}%` });
       // 찾아낸 곳이 많아지면 이름이 겹치므로 사람이 살거나 살았던 곳과 고른 곳만 적는다
       if (w <= 6 || n || r.empty || picked === r.id) b.append(make('span', '', r.name)); b.title = r.name; b.setAttribute('aria-label', n ? `${r.name}, ${n}명` : r.empty ? `${r.name}, 빈 마을` : r.name); if (n) b.append(make('small', '', `${n}명`)); else if (r.empty) b.append(make('small', '', '빈 마을'));
       b.setAttribute('aria-pressed', String(picked === r.id));
-      b.onclick = () => { if (r.id === 'home') go(null); picked = r.id === 'home' || picked === r.id ? null : r.id; render(); if (picked) $('atlas').querySelector('.region')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+      b.onclick = () => { if (picked !== r.id) go(r.id === 'home' ? null : r.id); picked = r.id === 'home' || picked === r.id ? null : r.id; render(); if (picked) $('atlas').querySelector('.region')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
       box.append(b);
     }
     return box;
@@ -49,8 +50,8 @@ export function atlas({ make, get, $, map, date, personName, learn, eventItem, o
 
   function region(r) {
     const box = make('div', 'region'), out = [make('h3', '', r.name), make('p', 'dim', `${r.way}의 ${r.kind}${r.traits ? `. ${r.traits}` : ''}`), row('처음 본 사람', `${personName(r.found.by)}, ${md(r.found.at)}`)];
-    const there = here() === r.id, b = make('button', there ? 'go back' : 'go', there ? '← 청사포로 돌아가기' : '가 보기'); b.onclick = () => go(there ? null : r.id); out.splice(2, 0, b);
-    if (there && r.people.length) out.splice(3, 0, make('p', 'dim small', '땅과 나무, 지은 것과 사는 사람은 기록 그대로입니다. 이곳의 살림은 하루에 한 번만 셈하므로, 집의 자리와 낮 동안의 움직임은 이번 주에 하는 일에 맞추어 그린 것입니다.'));
+    const b = make('button', 'go', '가 보기'); b.onclick = () => go(r.id); out.splice(2, 0, b);
+    if (r.people.length) out.splice(3, 0, make('p', 'dim small', '땅과 나무, 지은 것과 사는 사람은 기록 그대로입니다. 이곳의 살림은 하루에 한 번만 셈하므로, 집의 자리와 낮 동안의 움직임은 이번 주에 하는 일에 맞추어 그린 것입니다.'));
     if (!r.livable) out.push(make('p', 'dim small', '마실 물이나 집 지을 땅이 없어 사람이 살 수 없는 곳입니다.'));
     if (r.first) out.push(row('처음 자리 잡은 사람', `${personName(r.first.by)}, ${md(r.first.at)}`));
     if (r.empty) out.push(row('빈 마을이 된 날', md(r.empty)));
@@ -79,14 +80,18 @@ export function atlas({ make, get, $, map, date, personName, learn, eventItem, o
       out.push(make('p', 'dim small', `지금까지 ${d.regions.length}곳을 찾아냈습니다. 지도에서 한 곳을 누르면 자세히 보입니다.`));
       const far = d.regions.reduce((n, x) => n + x.people.length, 0); out.push(row('온 세계에 사는 사람', `${d.home + far}명`));
       const list = make('ul', 'folk');
-      for (const x of [...d.regions].sort((a, b) => b.people.length - a.people.length || b.found.at - a.found.at)) { const li = make('li'), b = make('button', 'row'); b.append(make('span', '', x.name), make('span', 'dim', x.people.length ? `${x.people.length}명, ${x.hungry ? '굶주림' : x.plan}` : x.empty ? '빈 마을' : x.livable ? `${x.kind}, 아무도 살지 않음` : x.kind)); b.onclick = () => { picked = x.id; render(); }; li.append(b); list.append(li); }
+      for (const x of [...d.regions].sort((a, b) => b.people.length - a.people.length || b.found.at - a.found.at)) { const li = make('li'), b = make('button', 'row'); b.append(make('span', '', x.name), make('span', 'dim', x.people.length ? `${x.people.length}명, ${x.hungry ? '굶주림' : x.plan}` : x.empty ? '빈 마을' : x.livable ? `${x.kind}, 아무도 살지 않음` : x.kind)); b.onclick = () => { picked = x.id; render(); go(x.id); }; li.append(b); list.append(li); }
       out.push(list);
     }
     $('land').replaceChildren(...out);
   }
   /** region을 주면 그곳을, who까지 주면 그 사람의 이야기도 펼친다 */
   async function open(region, who) { if (region) picked = region; const n = ++asked, d = await get('/api/land'); if (n !== asked) return; data = d; for (const r of d.regions) for (const p of r.people) learn(p); if (picked && !d.regions.some((r) => r.id === picked)) picked = null; render(); if (who) { const b = $('land').querySelector(`[data-who="${who}"]`); b?.click(); b?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
-  /** 보고 있는 곳이 바뀌었을 때 단추만 다시 맞춘다 */
-  const mark = () => { if (here()) picked = here(); if (data && !$('atlas').hidden) void open(); };
+  /** 큰 지도에서 보고 있는 자리를 작은 지도에 점으로 찍는다 */
+  function mark() {
+    if (!dot || !frame || $('atlas').hidden) return;
+    const { id, x, y } = eye(), r = frame.spots.find((s) => (s.home ? 'home' : s.id) === id); dot.hidden = !r; if (!r) return;
+    const left = `${(((r.x - frame.x0 + x) / frame.w) * 100).toFixed(1)}%`, top = `${(((r.y - frame.y0 + y) / frame.h) * 100).toFixed(1)}%`; if (dot.style.left !== left) dot.style.left = left; if (dot.style.top !== top) dot.style.top = top;
+  }
   return { open, mark };
 }

@@ -21,6 +21,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .labels .open { pointer-events: auto; cursor: pointer; }
 .labels .open:hover { text-decoration: underline; text-underline-offset: 3px; }
 .labels .who { font-weight: 700; }
+.labels .land { font-size: 14px; font-weight: 700; opacity: 1; padding: 6px; }
 .labels .say {
   white-space: normal; word-break: keep-all; width: max-content; max-width: 220px; padding: 6px 10px; z-index: 2;
   background: #f4efe2; color: #2b2823; border-radius: 8px; font-size: 13px; text-shadow: none;
@@ -188,7 +189,7 @@ aside { color-scheme: dark; scrollbar-width: thin; scrollbar-color: rgb(255 255 
 #notice .does { display: flex; gap: 14px; justify-content: center; margin-top: 2px; }
 #notice .does button { color: inherit; text-decoration: underline; padding: 2px 0; }
 #notice small { display: block; font-weight: 400; }
-#back { position: fixed; left: 20px; top: 218px; width: 300px; z-index: 2; background: #17212d; border-radius: 10px; padding: 12px 14px; font-size: 14px; display: grid; gap: 6px; }
+#back { position: fixed; left: 20px; top: 240px; width: 300px; z-index: 2; background: #17212d; border-radius: 10px; padding: 12px 14px; font-size: 14px; display: grid; gap: 6px; }
 #back[hidden] { display: none; }
 #back ul { margin: 0; padding-left: 18px; }
 #back p { margin: 0; }
@@ -223,6 +224,7 @@ aside { color-scheme: dark; scrollbar-width: thin; scrollbar-color: rgb(255 255 
 .atlas button { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; line-height: 1.25; text-shadow: 0 0 3px #0d141e, 0 0 3px #0d141e, 0 1px 2px #0d141e; word-break: keep-all; text-align: center; }
 .atlas button:hover, .atlas .here { box-shadow: inset 0 0 0 2px var(--lamp); }
 .atlas button:focus-visible { outline-offset: -3px; }
+.atlas .eye { position: absolute; z-index: 1; width: 9px; height: 9px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid #0d141e; background: var(--lamp); pointer-events: none; }
 .atlas small { color: var(--lamp); font-size: 11px; }
 .folk button { width: 100%; padding: 5px 0; text-align: left; }
 .folk .note { padding: 0 0 8px 18px; }
