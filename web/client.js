@@ -5,6 +5,7 @@ import { ecology, isAnimal, animalName } from '/eco.js';
 import { economy } from '/economy.js';
 import { laws } from '/laws.js';
 import { atlas } from '/atlas.js';
+import { faraway, isRegion } from '/far.js';
 import { parallel } from '/parallel.js';
 import { mac } from '/office.js';
 import { chronicle, shop } from '/records.js';
@@ -393,10 +394,10 @@ const people = new Map();
 const sizeOf = (age) => (age === undefined || age >= 18 ? 1 : age < 3 ? .5 : .55 + (age - 3) * .03);
 /** 흰머리가 생기거나 키가 크면 다시 그린다 */
 const lookOf = (age) => (age >= 62 ? 'old' : age >= 52 ? 'grey' : age >= 18 ? 'adult' : `child${age}`);
-/** 마을에 온 사람을 화면에 올린다 */
-function enter(r) {
+/** 사람 하나의 그림과 우산, 배 */
+function figure(r) {
   const g = new Graphics(), num = (c) => parseInt(c.slice(1), 16);
-  r = { ...r, hair: r.age >= 62 ? '#d5d2cc' : r.age >= 52 ? '#8d8984' : r.hair };
+  r = { ...r, hair: hairOf(r) };
   g.ellipse(0, 0, 8, 4).fill({ color: 0x141c26, alpha: .3 });
   g.rect(-4, -8, 3, 8).rect(1, -8, 3, 8).fill(0x39404c);
   g.rect(-6, -20, 12, 13).fill(num(r.color));
@@ -409,6 +410,12 @@ function enter(r) {
   boat.poly([-20, -4, 20, -4, 13, 7, -13, 7]).fill(0x8a5f3c).poly([-20, -4, 20, -4, 17, 0, -17, 0]).fill(0xb58752); boat.visible = false;
   g.addChildAt(boat, 0);
   g.scale.set(sizeOf(r.age));
+  return { g, umbrella, boat };
+}
+const hairOf = (r) => (r.age >= 62 ? '#d5d2cc' : r.age >= 52 ? '#8d8984' : r.hair);
+/** 마을에 온 사람을 화면에 올린다 */
+function enter(r) {
+  const { g, umbrella, boat } = figure(r); r = { ...r, hair: hairOf(r) };
   things.addChild(g);
   const v = { ...r, g, umbrella, boat, el: label('who', r.name), doing: null, li: null, from: null, to: null };
   people.set(r.id, v);
@@ -438,7 +445,7 @@ function goneList(gone) {
   const key = gone.map((g) => g.id + g.how).join();
   if (key === goneKey) return;
   goneKey = key; goneBox.hidden = !gone.length;
-  goneBox.replaceChildren(make('h3', '', '떠나보낸 사람들'), ...gone.map((g) => { const d = local_date(g.at), b = make('button', 'row'); b.append(make('span', '', personName(g.id)), make('span', 'dim', `${g.how === 'passed' ? `${g.age}살, 세상을 떠남` : g.how === 'moved' ? '바깥땅으로 옮겨 감' : '마을을 떠남'} ${d.getUTCFullYear()}. ${d.getUTCMonth() + 1}. ${d.getUTCDate()}.`)); b.onclick = async () => { const box = goneBox.querySelector(`[data-of="${g.id}"]`); if (box) { box.remove(); return; } const [e] = await get(`/api/events?seq=${g.seq}`); if (!e) return; const ol = make('ol', 'events'); ol.dataset.of = g.id; ol.append(eventItem(e)); b.after(ol); }; return b; }));
+  goneBox.replaceChildren(make('h3', '', '떠나보낸 사람들'), ...gone.map((g) => { const d = local_date(g.at), b = make('button', 'row'); b.append(make('span', '', personName(g.id)), make('span', 'dim', `${g.how === 'passed' ? `${g.age}살, 세상을 떠남` : g.how === 'moved' ? '바깥땅으로 옮겨 감' : '마을을 떠남'} ${d.getUTCFullYear()}. ${d.getUTCMonth() + 1}. ${d.getUTCDate()}.`)); b.onclick = async () => { const box = goneBox.querySelector(`[data-of="${g.id}"]`); if (box) { box.remove(); return; } const [e] = await get(`/api/events?seq=${g.seq}`); if (!e) return; const ol = make('ol', 'events'); ol.dataset.of = g.id; ol.append(eventItem(e)); if (isRegion(e.place)) { const li = make('li'), go = make('button', 'link visit', '그곳에 가 보기'); go.onclick = () => flyTo(e.place); li.append(go); ol.append(li); } b.after(ol); }; return b; }));
   if (!goneBox.isConnected) $('list').append(goneBox);
 }
 const labelOf = (b) => {
@@ -453,8 +460,11 @@ const HOUSE = 'empty-1';
 // ── 카메라 ────────────────────────────────────────────
 const cam = { x: 0, y: 0, zoom: 1, tx: null, ty: null };
 let followed = null;
+/** 바깥 지역을 보는 중이면 떠나올 때의 카메라 */
+let outside = null;
 const panel = () => (innerWidth > 720 ? { w: innerWidth - 352, h: innerHeight } : { w: innerWidth, h: innerHeight * .54 });
 function home() {
+  if (outside) { outside.home = true; return; } // 바깥 지역을 보는 동안에는 돌아갈 때 맞춘다
   cam.tx = null;
   // 강을 건너면 넓어진 마을이 함께 보이게 물러선다
   const wide = has('bridge');
@@ -466,6 +476,7 @@ home();
 /** 주민을 골라 따라간다. 지도를 끌면 따라가기만 멈추고 상세 정보는 남는다. */
 let selected = null, houseBox = null, room = null;
 function follow(id) {
+  if (id) homeward();
   selected = followed = id; houseBox = null; room = null;
   if (id && cam.zoom < 1.4) cam.zoom = 1.6;
   $('list').hidden = id !== null; $('detail').hidden = id === null;
@@ -475,8 +486,10 @@ const release = () => { followed = null; };
 /** 사건이 일어난 곳을 지도에서 보여 준다 */
 let pinned = null;
 function flyTo(place) {
+  if (isRegion(place)) { void visitRegion(place); return; }
   const p = map.places[place];
   if (!p) return;
+  homeward();
   release();
   [cam.tx, cam.ty] = iso(p.x, p.y);
   if (cam.zoom < 1.2) cam.zoom = 1.4;
@@ -504,6 +517,7 @@ stage.addEventListener('pointerup', (e) => {
   // 끌지 않고 누르기만 했으면 그 자리의 주민이나 동물을 고른다
   if (!stage.start || Math.hypot(e.clientX - stage.start[0], e.clientY - stage.start[1]) > 5 || clock === null) return;
   const v = panel(), wx = (e.clientX - v.w / 2) / cam.zoom + cam.x, wy = (e.clientY - v.h / 2) / cam.zoom + cam.y;
+  if (outside) { far.hit(wx, wy); return; }
   const who = [...people.values()].filter((p) => p.id !== 'you' && p.g.visible && Math.abs(p.g.x - wx) < 12 && wy < p.g.y + 4 && wy > p.g.y - 40)[0];
   const b = [...houses].sort((m, n) => n.z - m.z).find((h) => {
     const [sx, sy] = iso(h.x + (h.w - 1) / 2, h.y + (h.h - 1) / 2);
@@ -526,6 +540,7 @@ stage.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(-e.
 
 // ── 서버에서 오는 상태 ─────────────────────────────────
 let clock = null, sun = null, season = null, source = null, received = 0, interval = 1000;
+let before = null; // 바로 앞에 받은 시각
 const shown = new Map();
 const two = (n) => String(n).padStart(2, '0');
 const local_date = (unix) => new Date((unix + 32400) * 1000);
@@ -712,6 +727,7 @@ function troubles(h) {
   return out;
 }
 async function openHouse() {
+  homeward();
   follow(null); open('people'); flyTo(HOUSE);
   $('list').hidden = true; $('detail').hidden = false; parts = null;
   houseBox = make('div'); $('detail').replaceChildren(houseBox, desk.office());
@@ -798,11 +814,43 @@ async function showPaper(paper) {
   turn.append(prev, next); box.append(turn);
 }
 
-const eco = ecology({ map, iso, things, Graphics, shade, make, get, $, flyTo, release, date: local_date, cam, openTab: (...a) => open(...a) });
+const eco = ecology({ map, iso, things, Graphics, shade, make, get, $, flyTo, release: () => { homeward(); release(); }, date: local_date, cam, openTab: (...a) => open(...a) });
 const lands = atlas({
-  make, get, $, map, date: local_date, personName, eventItem, learn: (p) => { if (!people.has(p.id)) cast.set(p.id, { ...cast.get(p.id), ...p }); },
-  onPerson: async (p, r, li) => { const old = li.querySelector('.note'); if (old) { old.remove(); return; } const { memories } = await get(`/api/person?id=${p.id}`), box = make('div', 'note'); box.append(make('p', 'dim small', `${local_date(p.since).getUTCMonth() + 1}월 ${local_date(p.since).getUTCDate()}일부터 ${r.name}에 삽니다.`), ...memories.slice(0, 4).map((m) => make('p', 'small', m.text))); li.append(box); },
+  make, get, $, map, date: local_date, personName, eventItem, here: () => far.here?.id ?? null, go: (id) => (id ? visitRegion(id) : homeward()), learn: (p) => { if (!people.has(p.id)) cast.set(p.id, { ...cast.get(p.id), ...p }); },
+  onPerson: async (p, r, li) => { const old = li.querySelector('.note'); if (old) { old.remove(); return; } const { memories, diaries } = await get(`/api/mind?id=${p.id}`), box = make('div', 'note'); box.append(make('p', 'dim small', `${local_date(p.since).getUTCMonth() + 1}월 ${local_date(p.since).getUTCDate()}일부터 ${r.name}에 삽니다.`), ...(diaries[0] ? [make('p', 'dim small', `${local_date(diaries[0].at - 3 * 3600).getUTCMonth() + 1}월 ${local_date(diaries[0].at - 3 * 3600).getUTCDate()}일, 마을에서 쓴 마지막 일기`), make('p', 'diary', diaries[0].body.text)] : []), ...(memories.length ? [make('p', 'dim small', '떠오르는 기억')] : []), ...memories.slice(0, 4).map((m) => make('p', 'small', m.text))); li.append(box); },
 });
+
+// ── 바깥 지역 가 보기 ──────────────────────────────────
+const far = faraway({ Container, Graphics, iso, at, quad, shade, mix, tileRoof, figure, make, stage: $('stage'), onPerson: (id) => { open('atlas'); view('land'); void lands.open(far.here.id, id); } });
+app.stage.addChildAt(far.scene, 1); app.stage.addChildAt(far.lights, app.stage.getChildIndex(lights) + 1);
+const now_season = () => ({ name: season, palette: PALETTES[season], month: local_date(clock).getUTCMonth() + 1, snow: eco.ground().snow });
+const tell = (r) => { $('town').textContent = r ? r.name : '청사포'; $('far-note').hidden = $('return').hidden = !r; if (r) $('far-note').textContent = `${r.way}의 ${r.kind}. ${r.people.length ? `${r.people.length}명이 삽니다` : r.empty ? '모두 떠난 빈 마을입니다' : '아무도 살지 않습니다'}`; };
+let going = 0;
+/** 찾아낸 곳이면 어디든 큰 지도에 연다. 새로 발견한 곳도 서버의 목록에 오르는 대로 열린다 */
+async function visitRegion(id) {
+  const n = ++going, r = (await get('/api/land')).regions.find((x) => x.id === id);
+  if (n !== going || !r || clock === null) return;
+  if (visit.active) stopVisit();
+  if (mode !== 'live') connect('live');
+  const fresh = far.here?.id !== id;
+  outside ??= { x: cam.x, y: cam.y, zoom: cam.zoom, home: false };
+  if (selected) { selected = null; parts = null; $('list').hidden = false; $('detail').hidden = true; } followed = null; pinned = null;
+  far.show(r, now_season()); tell(r);
+  world.visible = lights.visible = false; $('labels').hidden = true;
+  // 집이 있으면 가까이, 빈 땅이면 멀리서 본다
+  if (fresh) { [cam.x, cam.y] = far.centre(); cam.tx = null; const v = panel(); const near = r.first ? 1 : 2.4; cam.zoom = Math.min(2, Math.max(.45, Math.min(v.w / (640 * near), v.h / (420 * near)))); if (innerWidth <= 720) cam.y -= 60 / cam.zoom; }
+  lands.mark();
+}
+function homeward() {
+  going++; if (!outside) return;
+  const was = outside; outside = null; far.hide(); tell(null);
+  world.visible = lights.visible = true; $('labels').hidden = false;
+  Object.assign(cam, { x: was.x, y: was.y, zoom: was.zoom, tx: null }); if (was.home) home();
+  lands.mark();
+}
+$('return').onclick = homeward;
+/** 정착지의 살림은 하루에 한 번 바뀐다. 보고 있는 동안에만 새로 받는다 */
+setInterval(async () => { const id = far.here?.id; if (!id || document.hidden) return; try { const d = await get('/api/land'), r = d.regions.find((x) => x.id === id); if (r && far.here?.id === id) { far.show(r, now_season()); tell(r); } } catch { /* 다음 번에 다시 받는다 */ } }, 20_000);
 const lab = parallel({ make, get, $, date: local_date, notice });
 function view(which) { for (const k of ['land', 'lab']) { $(k).hidden = k !== which; $(`show-${k}`).setAttribute('aria-pressed', String(k === which)); } void (which === 'lab' ? lab : lands).open(); }
 $('show-land').onclick = () => view('land'); $('show-lab').onclick = () => view('lab');
@@ -821,6 +869,7 @@ function albumOf(list) {
   return box;
 }
 function openRoom(b) {
+  homeward();
   follow(null); open('people');
   $('list').hidden = true; $('detail').hidden = false; parts = null;
   const back = make('button', 'back', '← 주민 목록'), h = make('h2'), view = make('div', 'room'), who = make('div'); back.onclick = () => follow(null);
@@ -909,7 +958,8 @@ function receive(f, first) {
   const redraw = syncTown({ ...f.town, burnt: f.woe?.burnt ?? [] });
   if (redraw && clock === null) home();
   grown = f.shop.field;
-  received = performance.now(); interval = f.interval;
+  const gap = f.t - (clock ?? f.t);
+  received = performance.now(); interval = f.interval; before = first || gap < 0 || gap > 1800 ? f.t : clock;
   clock = f.t; sun = f.sun; sky = f.weather.kind;
   if (first) { local = new Map(); branchedAt = mode === 'live' ? Infinity : f.seq; }
   if (first) { waiting.length = 0; speaking = null; }
@@ -959,6 +1009,7 @@ function receive(f, first) {
   if (season && (f.eco || redraw)) drawGround(PALETTES[season]);
   if (season && redraw) drawTrees(PALETTES[season]);
   if (next !== season) { season = next; drawGround(PALETTES[season]); drawTrees(PALETTES[season]); }
+  if (far.here) far.show(far.here, now_season());
   // 새 신문은 아침 6시에 나온다
   if (mode === 'live' && (first || (hm(f.t).startsWith('06:0') && f.t - latest > 120))) { latest = f.t; checkPaper(); }
 }
@@ -994,6 +1045,7 @@ function replayed(m) {
 }
 
 function connect(next, more = '') {
+  if (next !== 'live') homeward();
   mode = next; if (next !== 'scene') { clearTimeout(reel?.timer); if (reel) { reel = null; home(); } }
   source?.close();
   if (mode !== 'live' && visit.active) stopVisit();
@@ -1011,7 +1063,7 @@ for (const b of document.querySelectorAll('nav [data-mode]')) b.onclick = () => 
 // ── 주민 모드와 라디오 ─────────────────────────────────
 const visit = visitor({
   make, $, map, people, placeName, personName, notice, get, sky: airNow,
-  onStart() { if (mode !== 'live') connect('live'); followed = 'you'; if (cam.zoom < 1.4) cam.zoom = 1.6; $('become').setAttribute('aria-pressed', 'true'); document.body.classList.add('visiting'); },
+  onStart() { homeward(); if (mode !== 'live') connect('live'); followed = 'you'; if (cam.zoom < 1.4) cam.zoom = 1.6; $('become').setAttribute('aria-pressed', 'true'); document.body.classList.add('visiting'); },
   onStop: () => stopVisit(),
 });
 function stopVisit() { visit.stop(); if (followed === 'you') followed = null; $('become').setAttribute('aria-pressed', 'false'); document.body.classList.remove('visiting'); }
@@ -1077,13 +1129,13 @@ app.ticker.add(() => {
   if (followed && shown.has(followed)) { const t = shown.get(followed); cam.x += (t[0] - cam.x) * .12; cam.y += (t[1] - cam.y) * .12; }
 
   const v = panel(), ox = v.w / 2 - cam.x * cam.zoom, oy = v.h / 2 - cam.y * cam.zoom;
-  for (const c of [world, lights]) { c.position.set(ox, oy); c.scale.set(cam.zoom); }
+  for (const c of [world, lights, far.scene, far.lights]) { c.position.set(ox, oy); c.scale.set(cam.zoom); }
 
   const { day, glow } = daylight();
   const ambient = mix(mix(0x3d4c7d, 0xffffff, day), 0xffa877, glow * .55);
   const gloom = { clear: 1, cloudy: .9, rain: .74, snow: .88, storm: .55 }[sky];
   night.clear().rect(0, 0, app.screen.width, app.screen.height).fill(mix(0x1c2738, ambient, gloom));
-  app.renderer.background.color = 0x2f5f80;
+  app.renderer.background.color = outside ? far.fog : 0x2f5f80;
   lit.alpha = Math.max(1 - day, sky === 'storm' ? .8 : sky === 'rain' ? .35 : 0);
   const turn = performance.now() / 2600;
   beam.clear();
@@ -1092,11 +1144,12 @@ app.ticker.add(() => {
   const pin = pinned && performance.now() < pinned.until ? map.places[pinned.place] : null;
   mark.clear();
   if (pin) { const [mx, my] = iso(pin.x, pin.y), k = (performance.now() / 900) % 1; mark.ellipse(mx, my, 14 + k * 34, 7 + k * 17).stroke({ color: 0xffe2a0, width: 3, alpha: 1 - k }); }
+  const put = (el, sx, sy) => { el.style.transform = `translate(${Math.round(sx * cam.zoom + ox)}px, ${Math.round(sy * cam.zoom + oy)}px) translate(-50%, -100%)`; };
+  if (outside) { far.animate(before + (clock - before) * f, { dark: lit.alpha, sky, put, zoom: cam.zoom }); return; }
   const awake = (b) => [...people.values()].some((p) => p.state.inside && p.state.place === b.id && p.state.kind !== 'sleep');
   for (const b of houses) b.glow.visible = !town.burnt?.includes(b.id) && (b.kind === 'station' || awake(b));
   beam.visible = houses.some((b) => b.kind === 'lighthouse' && b.glow.visible);
 
-  const put = (el, sx, sy) => { el.style.transform = `translate(${Math.round(sx * cam.zoom + ox)}px, ${Math.round(sy * cam.zoom + oy)}px) translate(-50%, -100%)`; };
   for (const { b, el } of placeLabels) {
     const inside = [...people.values()].filter((p) => p.state.inside && p.state.place === b.id);
     const name = shutAt(b.id) ? `${b.name} · 폐업` : placeName(b.id), text = inside.length ? `${name} · ${inside.map((p) => personName(p.id)).join(', ')}` : name;

@@ -326,7 +326,7 @@ const files: Record<string, [string, string]> = {
   '/': ['web/index.html', 'text/html; charset=utf-8'],
   '/style.css': ['web/style.css', 'text/css; charset=utf-8'],
   '/client.js': ['web/client.js', 'text/javascript; charset=utf-8'],
-  ...Object.fromEntries(['eco', 'economy', 'atlas', 'parallel', 'office', 'records', 'words', 'laws', 'art', 'radio', 'visit', 'saga'].map((n): [string, [string, string]] => [`/${n}.js`, [`web/${n}.js`, 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['eco', 'economy', 'atlas', 'far', 'parallel', 'office', 'records', 'words', 'laws', 'art', 'radio', 'visit', 'saga'].map((n): [string, [string, string]] => [`/${n}.js`, [`web/${n}.js`, 'text/javascript; charset=utf-8']])),
   '/pixi.mjs': ['node_modules/pixi.js/dist/pixi.min.mjs', 'text/javascript; charset=utf-8'],
 };
 

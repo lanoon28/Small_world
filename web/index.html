@@ -7,14 +7,16 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<main id="stage" aria-label="청사포 마을 지도"><div id="labels"></div></main>
+<main id="stage" aria-label="청사포 마을 지도"><div id="labels" class="labels"></div></main>
 <header>
-  <p class="town">청사포</p>
+  <p class="town" id="town">청사포</p>
   <p id="clock">--:--</p>
   <p id="date"></p>
   <p id="sky"></p>
   <p id="woe" role="status" hidden></p>
   <p id="mind" hidden></p>
+  <p id="far-note" role="status" hidden></p>
+  <button id="return" hidden>← 청사포로 돌아가기</button>
 </header>
 <section id="back" aria-label="돌아왔을 때 보는 소식" role="status" hidden></section>
 <div id="foot">
