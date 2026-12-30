@@ -11,6 +11,7 @@ import { BACKUPS, DB, HOME, LOG, MUSIC, PORT } from './paths.ts';
 import { buildings, H, places, terrain, W, WILD_W } from './sim/map.ts';
 import { Albums, MOODS, SEASONS, typeOf } from './albums.ts';
 import { atlas } from './atlas.ts';
+import { dashboard } from './dashboard.ts';
 import { sheet } from './ground.ts';
 import { LEAD, Rerun, TAIL, weave } from './saga.ts';
 import { CONDITIONS, Lab, METRICS, type Condition } from './parallel.ts';
@@ -132,6 +133,8 @@ function woeNow(w: World) {
   const x = w.woe, g = x.plague?.known ? x.plague : null, name = (id: string) => (id === 'home' ? '청사포' : w.land.found.find((r) => r.id === id)?.name ?? '');
   return { plague: g && { name: g.name, ill: Object.values(g.carry).filter((y) => y.down).length, dead: g.dead }, blight: x.blight?.name ?? null, fire: x.fire && { place: x.fire.place, name: whose(w, x.fire.place) }, burnt: x.burnt.map((b) => b.id), feuds: x.feuds.filter((f) => f.open).map((f) => [name(f.a), name(f.b)]) };
 }
+/** 매주 되풀이되는 살림의 일. 대시보드의 큰일에서는 뺀다 */
+const ROUTINE = new Set(['doled', 'taxed', 'price', 'menu']);
 const HUSH = new Set(['born', 'died', 'census', 'market', 'ballot']);
 const loud = (e: WorldEvent) => !HUSH.has(e.type);
 function keep(e: WorldEvent): void {
@@ -327,7 +330,7 @@ const files: Record<string, [string, string]> = {
   '/': ['web/index.html', 'text/html; charset=utf-8'],
   '/style.css': ['web/style.css', 'text/css; charset=utf-8'],
   '/client.js': ['web/client.js', 'text/javascript; charset=utf-8'],
-  ...Object.fromEntries(['eco', 'economy', 'atlas', 'far', 'earth', 'rail', 'parallel', 'office', 'records', 'words', 'laws', 'art', 'radio', 'visit', 'saga'].map((n): [string, [string, string]] => [`/${n}.js`, [`web/${n}.js`, 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['eco', 'economy', 'atlas', 'far', 'earth', 'rail', 'parallel', 'office', 'records', 'words', 'laws', 'art', 'radio', 'visit', 'saga', 'board'].map((n): [string, [string, string]] => [`/${n}.js`, [`web/${n}.js`, 'text/javascript; charset=utf-8']])),
   '/pixi.mjs': ['node_modules/pixi.js/dist/pixi.min.mjs', 'text/javascript; charset=utf-8'],
 };
 
@@ -457,6 +460,11 @@ const server = createServer(async (req, res) => {
     json({ days: [...store.ledgers(MAIN, 400).map((e) => ({ at: e.at, ...e.data })), { at: now(world), ...ledger(world), live: true }], news: store.townNews(MAIN, 40).map(told), ballots: store.ballots(MAIN, 40).map(told), money: adults(world).map((p) => ({ id: p.id, money: p.money })) });
     return;
   }
+  if (url.pathname === '/api/dashboard') {
+    const t = now(world), days = [...store.ledgers(MAIN, 400).map((e) => ({ at: e.at, ...e.data })), { at: t, ...ledger(world), live: true }];
+    json(dashboard(world, days, store.censuses(MAIN, 400), store.townNews(MAIN, 120).filter((e) => !ROUTINE.has(e.type)).slice(0, 14).map(told), { now: store.moods(MAIN, t - 30 * DAY, t), before: store.moods(MAIN, t - 60 * DAY, t - 30 * DAY) }));
+    return;
+  }
   if (url.pathname === '/api/laws') {
     const k = world.laws, m = k.motion, full = (seq: number) => store.lawVotes(MAIN, seq).map((e) => ({ who: e.actor, vote: e.data!.vote, reason: e.data!.thought ? e.reason : '' }));
     json({
@@ -472,7 +480,7 @@ const server = createServer(async (req, res) => {
     const x = lab.get(id); if (x) json(x); else res.writeHead(404).end();
     return;
   }
-  if (url.pathname === '/api/rumors') { json({ parties: world.will.parties.map((x) => ({ ...x, placeName: spotName(x.place) })), works: world.will.works.slice(-30).reverse(), list: world.will.rumors.slice().reverse().map((r) => ({ ...r, truth: r.origin === null ? null : store.eventsBySeq(MAIN, [r.origin]).map(told)[0] ?? null })) }); return; }
+  if (url.pathname === '/api/rumors') { json({ parties: world.will.parties.map((x) => ({ ...x, placeName: spotName(x.place) })), works: world.will.works.slice(-30).reverse(), list: world.will.rumors.filter((r) => Object.keys(r.heard).length).reverse().map((r) => ({ ...r, truth: r.origin === null ? null : store.eventsBySeq(MAIN, [r.origin]).map(told)[0] ?? null })) }); return; }
   if (url.pathname === '/api/ground') { // 찾아낸 곳의 땅만 보낸다
     const id = url.searchParams.get('id'), r = id === 'home' ? { x: 0, y: 0 } : world.land.found.find((x) => x.id === id);
     if (r) json(sheet(world.seed, r.x, r.y)); else res.writeHead(404).end();

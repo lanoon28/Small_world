@@ -250,6 +250,10 @@ export class Store {
   writingsFor(id: string, seqs: number[]): Writing[] {
     return this.writingRows('world = ? AND seq IN (SELECT value FROM json_each(?))', id, JSON.stringify(seqs));
   }
+  /** 그동안 나눈 대화의 분위기를 센다 */
+  moods(id: string, from: number, to: number): Record<string, number> {
+    return Object.fromEntries(this.db.prepare("SELECT body ->> 'mood' AS mood, count(*) AS n FROM writings WHERE world = ? AND kind = 'talk' AND at >= ? AND at < ? GROUP BY mood").all(id, from, to).map((r) => [r.mood as string, Number(r.n)]));
+  }
   diaries(id: string, who: string, limit: number): Writing[] {
     return this.writingRows("world = ? AND kind = 'diary' AND who = ? ORDER BY seq DESC LIMIT ?", id, who, limit);
   }

@@ -7,18 +7,30 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<main id="stage" aria-label="청사포 마을 지도"><div id="labels" class="labels"></div></main>
-<header>
-  <p class="town" id="town">청사포</p>
-  <p id="clock">--:--</p>
-  <p id="date"></p>
-  <p id="sky"></p>
-  <p id="woe" role="status" hidden></p>
-  <p id="mind" hidden></p>
-  <p id="far-note" role="status" hidden></p>
-  <button id="return" hidden>← 청사포로 돌아가기</button>
-</header>
-<section id="back" aria-label="돌아왔을 때 보는 소식" role="status" hidden></section>
+<div id="stage" role="region" aria-label="청사포 마을 지도"><div id="labels" class="labels"></div></div>
+<div id="corner">
+  <header>
+    <p class="town" id="town">청사포</p>
+    <p id="clock">--:--</p>
+    <p id="date"></p>
+    <p id="sky"></p>
+    <button id="woe" title="대시보드에서 자세히 보기" hidden></button>
+    <p id="mind" role="status" hidden></p>
+    <p id="far-note" role="status" hidden></p>
+    <button id="return" hidden>← 청사포로 돌아가기</button>
+    <div id="views" role="group" aria-label="큰 화면">
+      <button id="show-map" aria-pressed="true">지도</button>
+      <button id="show-board" aria-pressed="false" title="단축키 D">대시보드</button>
+    </div>
+  </header>
+  <section id="back" aria-label="돌아왔을 때 보는 소식" role="status" hidden></section>
+</div>
+<main id="board" aria-label="대시보드" hidden></main>
+<div id="zoom" role="group" aria-label="지도 크기">
+  <button id="zoom-in" aria-label="크게" title="크게 (+)">+</button>
+  <button id="zoom-out" aria-label="작게" title="작게 (−)">−</button>
+  <button id="zoom-home" aria-label="청사포로" title="청사포로 (H)">⌂</button>
+</div>
 <div id="foot">
   <section id="visit" aria-label="주민 모드" hidden></section>
   <nav aria-label="시간 흐름과 주민 모드">
@@ -29,16 +41,17 @@
   </nav>
   <div id="radio" role="group" aria-label="라디오"></div>
 </div>
-<aside>
+<button id="fold" aria-expanded="true" aria-controls="side" title="옆 패널 접기 (P)">›</button>
+<aside id="side">
   <div role="tablist" aria-label="보기">
-    <button role="tab" id="tab-people" aria-controls="people" aria-selected="true">주민</button>
-    <button role="tab" id="tab-paper" aria-controls="paper" aria-selected="false">신문<b id="fresh" role="img" aria-label="새 호" title="새 호" hidden></b></button>
-    <button role="tab" id="tab-atlas" aria-controls="atlas" aria-selected="false">세계</button>
-    <button role="tab" id="tab-eco" aria-controls="eco" aria-selected="false">생태</button>
-    <button role="tab" id="tab-economy" aria-controls="economy" aria-selected="false">경제</button>
-    <button role="tab" id="tab-log" aria-controls="log" aria-selected="false">기록</button>
+    <button role="tab" id="tab-people" title="단축키 1" aria-controls="people" aria-selected="true">주민</button>
+    <button role="tab" id="tab-paper" title="단축키 2" aria-controls="paper" aria-selected="false">신문<b id="fresh" role="img" aria-label="새 호" title="새 호" hidden></b></button>
+    <button role="tab" id="tab-atlas" title="단축키 3" aria-controls="atlas" aria-selected="false">세계</button>
+    <button role="tab" id="tab-eco" title="단축키 4" aria-controls="eco" aria-selected="false">생태</button>
+    <button role="tab" id="tab-economy" title="단축키 5" aria-controls="economy" aria-selected="false">경제</button>
+    <button role="tab" id="tab-log" title="단축키 6" aria-controls="log" aria-selected="false">기록</button>
   </div>
-  <section role="tabpanel" id="people" aria-labelledby="tab-people"><ul id="list"></ul><div id="detail" hidden></div></section>
+  <section role="tabpanel" id="people" aria-labelledby="tab-people"><p id="folk" class="dim small"></p><ul id="list"></ul><div id="detail" hidden></div></section>
   <section role="tabpanel" id="paper" aria-labelledby="tab-paper" hidden></section>
   <section role="tabpanel" id="atlas" aria-labelledby="tab-atlas" hidden>
     <div class="chips"><button id="show-land" aria-pressed="true">바깥땅</button><button id="show-lab" aria-pressed="false">평행세계</button></div>

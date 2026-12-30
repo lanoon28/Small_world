@@ -7,6 +7,7 @@ import { laws } from '/laws.js';
 import { atlas } from '/atlas.js';
 import { faraway, isRegion } from '/far.js';
 import { join, whose } from '/earth.js';
+import { board as dashboard } from '/board.js';
 import { parallel } from '/parallel.js';
 import { mac } from '/office.js';
 import { chronicle, shop } from '/records.js';
@@ -424,14 +425,13 @@ function enter(r) {
   if (r.id === 'you') return v;
 
   const li = document.createElement('li');
-  li.innerHTML = '<button><i class="dot"></i><span class="name"></span><span class="doing"></span></button>';
+  li.innerHTML = '<button><span class="name"></span><em class="ill"></em><span class="doing"></span></button>'; li.firstChild.prepend(face(v));
   const q = (sel) => li.querySelector(sel);
-  q('.dot').style.background = r.color;
   q('.name').textContent = r.name;
   const job = document.createElement('small'); q('.name').append(job); v.jobText = job;
   q('button').onclick = () => follow(r.id);
   $('list').insertBefore(li, $('list').querySelector('.house'));
-  v.li = li; v.doing = q('.doing');
+  v.li = li; v.doing = q('.doing'); v.sick = q('.ill');
   return v;
 }
 function leave(id) {
@@ -462,7 +462,8 @@ const HOUSE = 'empty-1';
 // ── 카메라 ────────────────────────────────────────────
 const cam = { x: 0, y: 0, zoom: 1, tx: null, ty: null };
 let followed = null;
-const panel = () => (innerWidth > 720 ? { w: innerWidth - 352, h: innerHeight } : { w: innerWidth, h: innerHeight * .54 });
+/** 옆 패널을 뺀 지도의 넓이 */
+const panel = () => (innerWidth > 720 ? { w: innerWidth - (document.body.classList.contains('folded') ? 0 : 388), h: innerHeight } : { w: innerWidth, h: innerHeight * .54 });
 function home() {
   cam.tx = null;
   // 강을 건너면 넓어진 마을이 함께 보이게 물러선다
@@ -474,10 +475,11 @@ function home() {
 home();
 /** 주민을 골라 따라간다. 지도를 끌면 따라가기만 멈추고 상세 정보는 남는다. */
 let selected = null, houseBox = null, room = null;
+const listing = (on) => { $('list').hidden = $('folk').hidden = !on; $('detail').hidden = on; };
 function follow(id) {
   selected = followed = id; houseBox = null; room = null;
   if (id && cam.zoom < 1.4) cam.zoom = 1.6;
-  $('list').hidden = id !== null; $('detail').hidden = id === null;
+  listing(id === null);
   if (id) { open('people'); buildDetail(); } else home();
 }
 const release = () => { followed = null; };
@@ -623,6 +625,8 @@ function eventItem(e) {
 
 // ── 주민 상세 ──────────────────────────────────────────
 let parts = null;
+/** 상세에서 보던 갈래. 다른 주민으로 넘어가도 같은 갈래를 연다 */
+let page = 'now';
 async function buildDetail() {
   const v = people.get(selected), box = $('detail');
   box.replaceChildren();
@@ -633,8 +637,12 @@ async function buildDetail() {
   const aim = make('div', 'aim'), wish = make('p'), kin = make('p'), purse = make('p', 'dim'), bar = make('div', 'bar money'), fill = make('i'), dates = make('div'), friends = make('div'), today = make('ol', 'events'), diary = make('div'), memory = make('ol', 'events');
   const inside = make('div', 'room'), album = make('div');
   bar.append(fill);
-  box.append(back, h, now, why, kin, inside, make('h3', '', '스스로 세운 목표'), aim, make('h3', '', '지금 상태'), needs, ...(v.state?.age >= 18 ? [make('h3', '', '모으는 돈'), wish, bar, purse] : []),
-    make('h3', '', '약속'), dates, make('h3', '', '가까운 사람'), friends, album, make('h3', '', '일기'), diary, make('h3', '', '떠오르는 기억'), memory, make('h3', '', '오늘 한 일'), today);
+  const pages = { now: make('div'), mind: make('div'), today: make('div') }, tabs = make('div', 'chips');
+  pages.now.append(inside, make('h3', '', '지금 상태'), needs, make('h3', '', '스스로 세운 목표'), aim, ...(v.state?.age >= 18 ? [make('h3', '', '모으는 돈'), wish, bar, purse] : []), make('h3', '', '약속'), dates, make('h3', '', '가까운 사람'), friends);
+  pages.mind.append(make('h3', '', '일기'), diary, make('h3', '', '떠오르는 기억'), memory, album); pages.today.append(today);
+  tabs.append(...[['now', '지금'], ['mind', '일기와 기억'], ['today', '오늘 한 일']].map(([k, name]) => { const b = make('button', '', name); b.dataset.page = k; b.onclick = () => turnTo(k); return b; }));
+  const turnTo = (k) => { page = k; for (const [x, el] of Object.entries(pages)) el.hidden = x !== k; for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.page === k)); };
+  box.append(back, h, now, why, kin, tabs, ...Object.values(pages)); turnTo(page);
   const mine = parts = { id: v.id, now, why, kin, bars, aim, wish, purse, fill, dates, friends, today, diary, memory, inside, seen: '', last: 0 };
   updateDetail(); showMind(mine);
   if (/사진가|화가/.test(v.state?.job ?? '')) void get(`/api/pictures?who=${v.id}`).then((list) => { if (parts === mine) album.replaceChildren(make('h3', '', v.state.job === '사진가' ? '사진첩' : '그림첩'), albumOf(list)); });
@@ -730,7 +738,7 @@ function troubles(h) {
 }
 async function openHouse() {
   follow(null); open('people'); flyTo(HOUSE);
-  $('list').hidden = true; $('detail').hidden = false; parts = null;
+  listing(false); parts = null;
   houseBox = make('div'); $('detail').replaceChildren(houseBox, desk.office());
   await checkHouse();
 }
@@ -848,7 +856,7 @@ async function visitRegion(id) {
   const r = far.regions().find((x) => x.id === id); if (!r) return;
   if (visit.active) stopVisit();
   if (mode !== 'live') connect('live');
-  release(); pinned = null; if (selected) { selected = null; parts = null; $('list').hidden = false; $('detail').hidden = true; }
+  release(); pinned = null; if (selected) { selected = null; parts = null; listing(true); }
   const s = far.sheets.find((x) => x.id === id), v = panel(), to = far.centre(id) ?? iso(s.x0 + s.w / 2, s.y0 + s.h / 2), near = r.first ? 1 : 2.2;
   cam.zoom = Math.min(1.6, Math.max(.4, Math.min(v.w / (700 * near), v.h / (460 * near)))); [cam.tx, cam.ty] = to; if (innerWidth <= 720) cam.ty -= 50 / cam.zoom;
 }
@@ -873,7 +881,7 @@ function albumOf(list) {
 }
 function openRoom(b) {
   follow(null); open('people');
-  $('list').hidden = true; $('detail').hidden = false; parts = null;
+  listing(false); parts = null;
   const back = make('button', 'back', '← 주민 목록'), h = make('h2'), view = make('div', 'room'), who = make('div'); back.onclick = () => follow(null);
   h.append(placeName(b.id), ...(shutAt(b.id) ? [make('small', '', '문을 닫은 가게')] : [])); room = { b, view, who, seen: '' };
   $('detail').replaceChildren(back, h, view, who);
@@ -893,6 +901,7 @@ function updateRoom() {
 // ── 탭과 기록 ──────────────────────────────────────────
 const TABS = ['people', 'paper', 'atlas', 'eco', 'economy', 'log'];
 function open(name, inside = false) {
+  fold(false); if ($(name).hidden) $(name).scrollTop = 0;
   for (const t of TABS) { $(t).hidden = t !== name; $(`tab-${t}`).setAttribute('aria-selected', String(t === name)); $(`tab-${t}`).tabIndex = t === name ? 0 : -1; }
   if (name === 'eco') { if (!inside) eco.open(); } else eco.close();
   if (name === 'paper') showPaper(newest);
@@ -910,9 +919,17 @@ TABS.forEach((t, i) => {
   };
 });
 const notable = (e) => $('all').checked || !(QUIET.has(e.type) || (e.type === 'weather' && e.data?.observed));
+const dayOf = (at) => Math.floor((at + 32400) / 86400);
+const dayHead = (at) => { const d = local_date(at), li = make('li', 'day', `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${'일월화수목금토'[d.getUTCDay()]}요일`); li.dataset.day = dayOf(at); return li; };
+/** 새 일은 그날의 제목 바로 아래에 끼운다 */
+function logNow(e) {
+  const ol = $('events'); ol.querySelector(':scope > .dim')?.remove();
+  if (ol.firstElementChild?.dataset.day !== String(dayOf(e.at))) ol.prepend(dayHead(e.at));
+  ol.firstElementChild.after(eventItem(e));
+}
 function renderLog() {
   const list = [...local.values()].filter(notable).slice(-80).reverse();
-  $('events').replaceChildren(...(list.length ? list.map(eventItem) : [make('li', 'dim', '아직 기록된 일이 없습니다.')]));
+  $('events').replaceChildren(...(list.length ? list.flatMap((e, i) => [...(i && dayOf(e.at) === dayOf(list[i - 1].at) ? [] : [dayHead(e.at)]), eventItem(e)]) : [make('li', 'dim', '아직 기록된 일이 없습니다.')]));
 }
 $('all').onchange = renderLog;
 /** 기록 탭의 두 갈래 */
@@ -926,6 +943,33 @@ function logs(kind = logKind) {
   if (kind === 'words') void say($('words')); else if (kind === 'saga') void past.show($('saga'), live?.t ?? clock ?? Date.now() / 1000); else renderLog();
 }
 for (const b of $('logs').children) b.onclick = () => logs(b.dataset.log);
+
+// ── 대시보드와 단축키 ─────────────────────────────────
+const panorama = dashboard({ make, get, $, date: local_date, personName, doingOf, eventItem, face, span, size, troubles, go: (to) => {
+  if (to.tab) { if (to.tab === 'people') follow(null); open(to.tab); return; }
+  if (to.person) { follow(to.person); return; }
+  look('map');
+  if (to.house) void openHouse(); else if (isRegion(to.place)) void visitRegion(to.place); else { const b = map.buildings.find((x) => x.id === to.place); if (b) openRoom(b); flyTo(to.place); }
+} });
+/** 큰 화면에 지도와 대시보드 가운데 하나를 둔다 */
+function look(which) {
+  const on = which === 'board'; if (on === panorama.shown || (on && !live)) return;
+  if (on) { if (visit.active) stopVisit(); if (mode !== 'live') connect('live'); panorama.open(live); } else panorama.close();
+  document.body.classList.toggle('boarding', on); $('show-map').setAttribute('aria-pressed', String(!on)); $('show-board').setAttribute('aria-pressed', String(on));
+}
+$('show-map').onclick = () => look('map'); $('show-board').onclick = $('woe').onclick = () => look('board');
+function fold(on) { document.body.classList.toggle('folded', on); $('fold').setAttribute('aria-expanded', String(!on)); $('fold').textContent = on ? '‹' : '›'; $('fold').title = `옆 패널 ${on ? '펴기' : '접기'} (P)`; $('fold').setAttribute('aria-label', on ? '옆 패널 펴기' : '옆 패널 접기'); }
+$('fold').onclick = () => fold(!document.body.classList.contains('folded')); fold(false);
+$('zoom-in').onclick = () => zoomBy(1.4); $('zoom-out').onclick = () => zoomBy(1 / 1.4); $('zoom-home').onclick = () => homeward();
+addEventListener('keydown', (e) => {
+  // 글을 쓰는 중이거나 주민 모드로 걷는 중에는 단축키가 끼어들지 않는다
+  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || visit.active || e.target.closest?.('input, textarea, select, audio')) return;
+  const n = /^Digit([1-6])$/.exec(e.code);
+  if (n) open(TABS[n[1] - 1]); else if (e.code === 'KeyD') look(panorama.shown ? 'map' : 'board'); else if (e.code === 'KeyP') $('fold').click();
+  else if (e.code === 'KeyH') { look('map'); homeward(); } else if (e.key === '+' || e.key === '=') zoomBy(1.4); else if (e.key === '-') zoomBy(1 / 1.4);
+  else if (e.key === 'Escape') { if (panorama.shown) look('map'); else if (!$('people').hidden && !$('detail').hidden) follow(null); else return; } else return;
+  e.preventDefault();
+});
 
 // ── 말풍선 ─────────────────────────────────────────────
 const bubble = label('say', ''); bubble.hidden = true;
@@ -965,8 +1009,8 @@ function receive(f, first) {
   clock = f.t; sun = f.sun; sky = f.weather.kind;
   if (first) { local = new Map(); branchedAt = mode === 'live' ? Infinity : f.seq; }
   if (first) { waiting.length = 0; speaking = null; }
-  if (f.mind !== undefined) $('mind').textContent = f.mind ? (f.mind.on ? `대화와 고민은 ${f.mind.model}` : '모델이 꺼져 규칙으로만 움직임') : '규칙으로만 움직임';
-  $('mind').hidden = mode !== 'live';
+  if (f.mind !== undefined) $('mind').textContent = f.mind?.on ? '' : '모델이 꺼져 규칙으로만 움직이는 중';
+  $('mind').hidden = mode !== 'live' || !$('mind').textContent;
   $('pace').hidden = mode !== 'live'; if (f.pace) showPace(f.pace);
   for (const e of f.events) local.set(e.seq, e);
   for (const w of f.said ?? []) hear(w);
@@ -990,14 +1034,20 @@ function receive(f, first) {
     const title = `${p.age}살, ${p.job}`; if (v.jobText.textContent !== title) v.jobText.textContent = title;
     const text = doingOf(p);
     if (v.doing.textContent !== text) v.doing.textContent = text;
+    const ill = p.ill.startsWith('크게') ? '! 크게 앓음' : p.ill ? '▲ 앓는 중' : '';
+    if (v.sick.textContent !== ill) { v.sick.textContent = ill; v.sick.className = p.ill.startsWith('크게') ? 'ill grave' : 'ill'; }
   }
+  const all = f.people, ill = all.filter((p) => p.ill).length, asleep = all.filter((p) => p.kind === 'sleep').length, busy = all.filter((p) => p.kind === 'work' || p.kind === 'overtime').length;
+  const folk = [`주민 ${all.length}명`, ill && `앓는 사람 ${ill}명`, busy && `일하는 사람 ${busy}명`, asleep && `자는 사람 ${asleep}명`].filter(Boolean).join(', ');
+  if ($('folk').textContent !== folk) $('folk').textContent = folk;
+  if (mode === 'live') panorama.receive(f);
   goneList(f.town.gone);
   if (first && selected) buildDetail(); else { updateDetail(); addToday(f.events); }
   updateRoom();
   if (mode === 'live') { visit.receive(guest, f.t); past.watch(f.t); }
   if (!$('log').hidden) {
     if (first) renderLog();
-    else for (const e of f.events.filter(notable)) { $('events').querySelector(':scope > .dim')?.remove(); $('events').prepend(eventItem(e)); }
+    else for (const e of f.events.filter(notable)) logNow(e);
     while ($('events').children.length > 80) $('events').lastChild.remove();
   }
 
@@ -1047,6 +1097,7 @@ function replayed(m) {
 }
 
 function connect(next, more = '') {
+  if (next !== 'live') look('map');
   mode = next; far.veil(next !== 'live'); if (next !== 'live' && spot.id !== 'home') home(); if (next !== 'scene') { clearTimeout(reel?.timer); if (reel) { reel = null; home(); } }
   source?.close();
   if (mode !== 'live' && visit.active) stopVisit();
@@ -1064,7 +1115,7 @@ for (const b of document.querySelectorAll('nav [data-mode]')) b.onclick = () => 
 // ── 주민 모드와 라디오 ─────────────────────────────────
 const visit = visitor({
   make, $, map, people, placeName, personName, notice, get, sky: airNow,
-  onStart() { if (mode !== 'live') connect('live'); followed = 'you'; if (cam.zoom < 1.4) cam.zoom = 1.6; $('become').setAttribute('aria-pressed', 'true'); document.body.classList.add('visiting'); },
+  onStart() { look('map'); if (mode !== 'live') connect('live'); followed = 'you'; if (cam.zoom < 1.4) cam.zoom = 1.6; $('become').setAttribute('aria-pressed', 'true'); document.body.classList.add('visiting'); },
   onStop: () => stopVisit(),
 });
 function stopVisit() { visit.stop(); if (followed === 'you') followed = null; $('become').setAttribute('aria-pressed', 'false'); document.body.classList.remove('visiting'); }
