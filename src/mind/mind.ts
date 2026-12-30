@@ -5,6 +5,7 @@ import type { Input } from '../sim/inputs.ts';
 import * as josa from '../sim/josa.ts';
 import { placeName, progress, refusePlan, savingFor, spots, type Pact, type Plan } from '../sim/will.ts';
 import { self } from '../sim/roles.ts';
+import { regionOf } from '../sim/land.ts';
 import { random } from '../sim/rng.ts';
 import { DAY, planDay } from '../sim/time.ts';
 import { bondKey, now, type Question, type World, type WorldEvent } from '../sim/types.ts';
@@ -26,6 +27,8 @@ export type Host = {
 };
 export type MindStatus = { model: string; on: boolean; written: number; dropped: number; lastSeconds: number | null };
 
+/** 말문을 여는 여러 방식 */
+const OPENINGS = ['방금 하던 일에서 눈에 띈 것을 그대로 말한다', '상대에게 궁금한 것을 바로 묻는다', '곤란하거나 귀찮은 일을 투덜거린다', '부탁하거나 의견을 구한다', '가벼운 농담이나 놀림으로 시작한다', '어제나 며칠 전에 겪은 일을 꺼낸다', '마음에 걸리던 말을 조심스럽게 꺼낸다', '상대의 모습이나 들고 있는 것을 보고 한마디 한다'];
 const MEMORY_SPAN = 120 * DAY;
 const CHECK_EVERY = 60_000;
 
@@ -133,8 +136,10 @@ export class Mind {
 
   /** 목표를 세울 때 고를 수 있는 곳과 사람 */
   choices(w: World, who: string) {
-    return { spots: spots(w).map((id) => ({ id, name: placeName(id) })), people: w.people.filter((p) => p.id !== who && (w.bonds[bondKey(who, p.id)] ?? 0) > 0).map((p) => ({ id: p.id, name: nameOf(p.id) })),
-      busy: Object.entries(w.will.goals).filter(([id]) => id !== who).map(([, g]) => g.text), check: (p: Plan) => refusePlan(this.host.world(), who, p) };
+    // 얼마 전에 접은 가까워지기를 똑같이 다시 세우지 않게, 그 사람은 잠시 빼고 고른다
+    const all = w.people.filter((p) => p.id !== who && (w.bonds[bondKey(who, p.id)] ?? 0) > 0).map((p) => ({ id: p.id, name: nameOf(p.id) })), past = (w.will.ended[who] ?? []).filter((x) => x.how === 'dropped').slice(-2).map((x) => x.text), some = all.filter((p) => !past.some((x) => x.includes(p.name)));
+    return { spots: spots(w).map((id) => ({ id, name: placeName(id) })), people: some.length > 2 ? some : all,
+      busy: Object.entries(w.will.goals).filter(([id]) => id !== who).map(([, g]) => g.text), check: (p: Plan) => refusePlan(this.host.world(), who, p) ?? (past.includes(p.text) ? '얼마 전에 접은 목표' : null) };
   }
 
   /** 대화마다 화제를 다르게 고른다. 모두 실제로 있었거나 지금 사실인 것이다. */
@@ -149,7 +154,7 @@ export class Mind {
     const plain = (text: string): Topic => ({ text, about: null, origin: null, rumor: null });
     const topics: Topic[] = [a, b].flatMap((who) => {
       const r = self(world, who), name = nameOf(who);
-      return [...(r.blocks[0] ? [`${name}의 일. ${r.blocks[0].activity}`] : []), `${josa.i(name)} 돈을 모아 사려는 ${this.wish(who)}`, ...Object.values(r.hobbies).map((h) => `${josa.i(name)} 좋아하는 일. ${h}`)].map(plain);
+      return [...(r.blocks[0] ? [`${name}의 일. ${r.blocks[0].activity}`] : []), ...(this.wish(who) ? [`${josa.i(name)} 돈을 모아 사려는 ${this.wish(who)}`] : []), ...Object.values(r.hobbies).map((h) => `${josa.i(name)} 좋아하는 일. ${h}`)].map(plain);
     });
     // 스스로 세운 목표와, 한쪽만 들은 남의 이야기
     for (const who of [a, b]) { const g = world.will.goals[who]; if (g) topics.push(...Array.from({ length: 3 }, () => plain(`${josa.i(nameOf(who))} 요즘 품은 목표. ${g.text}. ${progress(world, who)}`))); }
@@ -160,12 +165,35 @@ export class Mind {
     return topics[Math.floor(random({}, world.seed, `topic:${e.seq}`) * topics.length)]!;
   }
 
-  private wish(who: string): string { const w = this.host.world(), p = w.people.find((x) => x.id === who); return p ? savingFor(w, p).item : '물건'; }
+  /** 돈을 모아 사려는 것. 정해 둔 것 없이 모으기만 하면 빈 글이다 */
+  private wish(who: string): string { const w = this.host.world(), p = w.people.find((x) => x.id === who), s = p && savingFor(w, p); return s && s.kind !== 'spare' ? s.item : ''; }
+  /** 두 사람 사이에 실제로 있었던 서운한 일 가운데 가장 가까운 것. 그 뒤로 다투거나 화해했으면 지난 일이다 */
+  grudge(a: string, b: string, t: number): string | null {
+    const { store, id } = this.host, w = this.host.world(), over = store.lastBetween(id, a, b, ['quarrel', 'makeup'], t - 14 * DAY)?.at ?? 0, found: { at: number; text: string }[] = [];
+    const e = store.lastBetween(id, a, b, ['broken', 'delayed', 'dodged', 'turned'], t - 10 * DAY);
+    if (e) { const who = nameOf(e.actor), other = nameOf(e.other!); found.push({ at: e.at, text: e.type === 'broken' ? `${josa.i(who)} 약속에 나오지 않아 ${josa.i(other)} ${placeOf(e.place)}에서 혼자 기다렸다. 이유는 ${e.reason}` : e.type === 'turned' ? `${josa.i(other)} 집을 잃었을 때 ${josa.eun(who)} 함께 지내자고 하지 않았다` : `${josa.i(who)} ${other}에게 빌린 돈을 ${e.type === 'dodged' ? '갚지 않겠다고 했다' : '제때 갚지 않고 미뤘다'}` }); }
+    const ill = store.eventsLike(id, t - 21 * DAY, t, ['rumor']).filter((x) => x.data?.tone === 'bad'); // 나쁘게 옮긴 말만 서운하다
+    for (const [me, foe] of [[a, b], [b, a]] as const) {
+      const r = w.will.rumors.filter((x) => x.about === me && x.heard[me] && ill.some((y) => y.data!.id === x.id && y.actor === foe) && x.heard[me].at <= t && t - x.heard[me].at < 10 * DAY).sort((x, y) => y.heard[me]!.at - x.heard[me]!.at)[0];
+      if (r) found.push({ at: r.heard[me]!.at, text: `${josa.i(nameOf(foe))} ${nameOf(me)} 이야기를 뒤에서 나쁘게 옮긴 것을 ${josa.i(nameOf(me))} 알게 되었다. "${r.first}"라는 말이었다` });
+      const no = store.eventsLike(id, t - 6 * DAY, t, ['ballot']).filter((x) => x.actor === foe && x.data?.vote === 'no' && store.eventsBySeq(id, [Number(x.data.law)])[0]?.actor === me).at(-1);
+      if (no) found.push({ at: no.at, text: `${josa.i(nameOf(me))} 낸 안건 ‘${no.activity}’에 ${josa.i(nameOf(foe))} 반대했다.${no.reason ? ` 까닭은 "${no.reason}"` : ''}`.replace(/\.$/, '') });
+    }
+    return found.filter((x) => x.at > over).sort((x, y) => y.at - x.at)[0]?.text ?? null;
+  }
+  /** 이야기에 오른 사람이 지금 마을에 없으면, 어디로 갔는지 알고 말하게 한다 */
+  private absent(text: string): string[] {
+    const w = this.host.world();
+    return w.town.gone.filter((g) => !w.people.some((p) => p.id === g.id) && text.includes(nameOf(g.id))).slice(-3).map((g) => {
+      const r = regionOf(w, g.id); return `${josa.eun(nameOf(g.id))} ${r ? `${josa.ro(r.name)} 옮겨 가 살아서` : g.how === 'passed' ? '세상을 떠나서' : '마을을 떠나서'} 지금 여기 없다.`;
+    });
+  }
   /** 지금 마음에 둔 일과 형편. 부탁도 거절도 여기서 나온다 */
   private heart(who: string, other: string): string[] {
     const w = this.host.world(), k = w.will, p = w.people.find((x) => x.id === who), g = k.goals[who], debt = k.debts.find((d) => bondKey(d.from, d.to) === bondKey(who, other));
     return [...(g ? [`목표: ${g.text}. ${progress(w, who)}${g.helpers.includes(other) ? `. ${josa.i(nameOf(other))} 돕고 있다` : ''}`] : []), ...(debt ? [debt.to === who ? `${nameOf(other)}에게 ${won(debt.amount)}을 빌리고 아직 갚지 못했다` : `${nameOf(other)}에게 ${won(debt.amount)}을 빌려주고 받지 못했다`] : []),
-      ...(p && p.money < 30000 && (ageNow(who) ?? 20) >= 18 ? [`지갑에 ${won(p.money)}뿐이라 이번 주 집세가 걱정이다`] : [])];
+      ...(p && p.money < 30000 && (ageNow(who) ?? 20) >= 18 ? [`지갑에 ${won(p.money)}뿐이라 이번 주 집세가 걱정이다`] : []),
+      ...(p && (w.town.strain[who] ?? 0) > 4 ? ['마음이 힘들어 작은 말에도 날이 선다'] : p && p.fatigue > 70 ? ['몹시 지쳐 있다'] : p && p.lonely > 65 ? ['외로워서 누가 말을 걸어 주기를 바랐다'] : []), ...(w.kin.ill[who] ? ['몸이 아프다'] : [])];
   }
 
   sceneOf(e: WorldEvent) {
@@ -175,16 +203,15 @@ export class Mind {
     };
     const promise = store.effectsOf(id, e.seq).find((x) => x.type === 'promise');
     const rift = store.lastBetween(id, a, b, ['quarrel', 'makeup'], e.at - 14 * DAY);
-    const grudge = store.lastBetween(id, a, b, ['broken', 'makeup', 'quarrel'], e.at - 10 * DAY);
-    const sky = store.lastWeather(id, e.at);
+    const sky = store.lastWeather(id, e.at), topic = this.topic(e).text, heartA = this.heart(a, b), heartB = this.heart(b, a), memoriesA = this.memories(a, b, e.at - 1, 4), memoriesB = this.memories(b, a, e.at - 1, 4);
     return {
       t: e.at, a, b, place: e.place, activityA: doing(a), activityB: doing(b), weather: sky ? weatherName[sky.data!.kind as keyof typeof weatherName] : '맑음',
       bond: Number(e.data?.bond ?? 0), first: e.data?.first === true, met: e.type === 'met' ? e.activity : null,
       promise: promise ? describe(promise) : null,
       rift: this.host.world().rifts[bondKey(a, b)] && rift?.type === 'quarrel' ? rift.reason : null,
-      grudge: grudge?.type === 'broken' ? `${josa.i(nameOf(grudge.actor))} 약속에 나오지 않아 ${josa.i(nameOf(grudge.other!))} ${placeOf(grudge.place)}에서 혼자 기다렸다. 이유는 ${grudge.reason}` : null,
-      topic: this.topic(e).text, heartA: this.heart(a, b), heartB: this.heart(b, a),
-      memoriesA: this.memories(a, b, e.at - 1, 4), memoriesB: this.memories(b, a, e.at - 1, 4),
+      grudge: this.grudge(a, b, e.at),
+      topic, opening: OPENINGS[Math.floor(random({}, this.host.world().seed, `open:${e.seq}`) * OPENINGS.length)]!, absent: this.absent([topic, ...heartA, ...heartB, ...[...memoriesA, ...memoriesB].map((m) => m.text)].join(' ')),
+      heartA, heartB, memoriesA, memoriesB,
     };
   }
 

@@ -44,6 +44,18 @@ const SPOTS = ['plaza', 'beach', 'pier', 'station-front', 'flowers', 'forest', '
 export const spots = (w: World): string[] => SPOTS.filter((id) => ready(w, id) && !((id === 'cafe' || id === 'bakery') && w.market.shut[id]));
 export const placeName = (id: string): string => (id === 'home' ? '집' : places[id]?.name ?? '');
 
+/** 가까워지기로 한 두 사람이 이만큼 친해지면 이룬 것이다. 이미 친한 사이일수록 더 친해지기 어려워 폭이 좁다 */
+export const nearAt = (from: number): number => Math.min(97, from + Math.max(8, Math.round((100 - from) * 0.2)));
+/** 누가 상대와 가까워지려고 마음먹은 사이인지. 오늘 이야기를 나눴으면 목표에 하루를 더한다 */
+export function reachOut(w: World, a: string, b: string, t: number): boolean {
+  let tried = false;
+  for (const [who, other] of [[a, b], [b, a]] as const) {
+    const g = w.will.goals[who]; if (g?.kind !== 'near' || g.with !== other) continue;
+    tried = true; if (g.last !== civilDay(t)) { g.last = civilDay(t); g.done++; }
+  }
+  return tried;
+}
+
 /** 지금 모으는 돈의 쓸 곳. 스스로 세운 목표가 먼저고, 아직 세워 본 적이 없으면 타고난 바람을 따른다 */
 export function savingFor(w: World, p: Person): { item: string; cost: number; kind: 'goal' | 'wish' | 'spare' } {
   const g = w.will.goals[p.id];
@@ -82,7 +94,7 @@ function standing(w: World, p: Person): string[] {
 }
 export function progress(w: World, id: string): string {
   const g = w.will.goals[id], p = find(w, id); if (!g || !p) return '';
-  if (g.kind === 'near') return `${josa.gwa(nm(w, g.with!))} 친한 정도가 ${g.from}에서 ${Math.round(bondOf(w, id, g.with!))}이 되었다`;
+  if (g.kind === 'near') return `${josa.gwa(nm(w, g.with!))} 친한 정도가 ${g.from}에서 ${Math.round(bondOf(w, id, g.with!))}이 되었고, ${nearAt(g.from)}이면 이룬 셈이다. ${g.done ? `그동안 ${g.done}일 만나 이야기했다` : '아직 만나 이야기하지 못했다'}`;
   if (!g.paid) return `${josa.eul(g.need || g.text)} 마련할 ${won(g.cost)} 가운데 ${won(Math.min(g.cost, Math.max(0, p.money - RENT)))}을 모았다`;
   return g.kind === 'get' ? '손에 넣었다' : !g.done ? '아직 시작하지 못했다' : `${g.times}번 가운데 ${g.done}번 했다`;
 }
@@ -161,9 +173,11 @@ export function willDaily(c: Context): void {
   const { w, t } = c, k = w.will;
   for (const [id, g] of Object.entries(k.goals)) {
     if (g.with && !find(w, g.with)) end(c, id, 'dropped', `${josa.i(nm(w, g.with))} 이제 마을에 없음`);
-    else if (g.kind === 'near' && bondOf(w, id, g.with!) >= Math.min(92, g.from + 25)) achieve(c, id);
+    else if (g.kind === 'near' && g.done && bondOf(w, id, g.with!) >= nearAt(g.from)) achieve(c, id);
   }
-  k.rumors = k.rumors.filter((r) => t - r.last < 14 * DAY);
+  // 오래된 말은 더 옮기지 않는다. 무슨 말이었는지는 한동안 남겨, 같은 말이 새 소문처럼 다시 돌지 않게 한다
+  for (const r of k.rumors) { const gone = w.town.gone.findLast((g) => g.id === r.about); if (t - r.at > 21 * DAY || t - r.last > 14 * DAY || gone && !find(w, r.about) && t - gone.at > 7 * DAY) r.heard = {}; }
+  k.rumors = k.rumors.filter((r) => t - r.at < 60 * DAY);
 }
 
 // ── 모임 ──
@@ -225,12 +239,17 @@ export function applyPact(c: Context, a: string, b: string, place: string, x: Pa
   }
 }
 
+const pairs = (s: string): Set<string> => { const x = s.replace(/[^가-힣]/g, ''); return new Set(Array.from({ length: Math.max(0, x.length - 1) }, (_, i) => x.slice(i, i + 2))); };
+/** 말투만 다르고 같은 이야기인지. 겹치는 두 글자의 몫으로 본다 */
+export function sameTale(a: string, b: string): boolean { const x = pairs(a), y = pairs(b), n = Math.min(x.size, y.size); return n > 0 && [...x].filter((s) => y.has(s)).length / n >= 0.4; }
+
 function tell(c: Context, x: Extract<Pact, { kind: 'tell' }>, a: string, b: string, place: string, cause: number): boolean {
   const { w, t } = c, k = w.will, by = x.by, to = by === a ? b : a;
   if ((by !== a && by !== b) || !find(w, x.about) || x.about === by || x.say.length < 4) return false;
-  let r = k.rumors.find((y) => (x.rumor !== null ? y.id === x.rumor : x.origin !== null && y.origin === x.origin) && y.about === x.about);
-  if (r?.heard[to]) return false;
-  if (!r) { r = { id: ++k.count, about: x.about, origin: x.origin, first: x.say, at: t, last: t, by, heard: { [by]: { text: x.say, from: by, hop: 0, at: t } } }; k.rumors = [...k.rumors, r].slice(-40); }
+  let r = k.rumors.find((y) => (x.rumor !== null ? y.id === x.rumor : x.origin !== null && y.origin === x.origin) && y.about === x.about)
+    ?? k.rumors.find((y) => y.about === x.about && [y.first, ...Object.values(y.heard).map((h) => h.text)].some((s) => sameTale(s, x.say)));
+  if (r && (!Object.keys(r.heard).length || r.heard[to])) return false; // 이미 지나간 말이거나 아는 말
+  if (!r) { r = { id: ++k.count, about: x.about, origin: x.origin, first: x.say, at: t, last: t, by, heard: { [by]: { text: x.say, from: by, hop: 0, at: t } } }; k.rumors = [...k.rumors, r].slice(-120); }
   const hop = (r.heard[by]?.hop ?? 0) + 1;
   r.heard[to] = { text: x.say, from: by, hop, at: t }; r.last = t;
   const seq = log(c, 'rumor', by, place, x.say, '', { other: to, cause: r.origin ?? cause, data: { about: x.about, id: r.id, hop, tone: x.tone, bent: x.bent } });

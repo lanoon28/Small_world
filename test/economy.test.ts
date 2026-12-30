@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { ready, projectOf } from '../src/sim/town.ts';
 import { newcomers } from '../src/sim/residents.ts';
 import { roleOf } from '../src/sim/roles.ts';
+import { applyInput } from '../src/sim/inputs.ts';
+import { DAY } from '../src/sim/time.ts';
 import type { World, WorldEvent } from '../src/sim/types.ts';
 import { advance, createWorld, now, RULES_VERSION, upgrade } from '../src/sim/world.ts';
 
@@ -89,4 +91,14 @@ test('4단계 규칙의 마을을 옮기면 사람과 자연은 그대로이고 
   assert.deepEqual(next.people.map((p) => [p.id, p.x, p.y, p.money]), w.people.map((p) => [p.id, p.x, p.y, p.money]));
   assert.deepEqual(next.eco.animals, w.eco.animals);
   advance(next, 10 * 86400);
+});
+
+test('지갑이 넉넉한 사람만 일터에서 점심을 시켜 먹고, 그 돈은 가게로 간다', () => {
+  const live = (rich: boolean) => {
+    const w = createWorld('a', Date.UTC(2026, 11, 24, 15) / 1000), events: WorldEvent[] = []; applyInput(w, { kind: 'mind', on: true }, () => {}); for (const p of w.people) { p.money = rich ? 400000 : 40000; w.will.own[p.id] = true; }
+    const cash = () => w.people.reduce((n, p) => n + p.money, 0) + Object.values(w.market.till).reduce((a, b) => a + b, 0) - w.market.flow.in + w.market.flow.out, before = cash(); advance(w, 14 * DAY, (e) => events.push(e));
+    assert.ok(Math.abs(cash() - before - events.filter((e) => e.type === 'moved').reduce((n, e) => n + Number(e.data!.money), 0)) < 1); return events.filter((e) => e.type === 'meal' && e.data?.from);
+  };
+  const rich = live(true); assert.ok(rich.length > 5, `${rich.length}번`); const poor = live(false).length; assert.ok(poor * 4 < rich.length, `넉넉할 때 ${rich.length}번, 빠듯할 때 ${poor}번`);
+  assert.equal(new Set(rich.map((e) => `${e.actor}${Math.floor((e.at + 32400) / DAY)}`)).size, rich.length, '하루에 한 번뿐이다');
 });

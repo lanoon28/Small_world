@@ -7,7 +7,7 @@ import { pose } from './pose.ts';
 import { random } from './rng.ts';
 import { byId } from './residents.ts';
 import { forget, kinDaily, kinEvening, pack, resolveKin } from './kin.ts';
-import { adults, ageOf, away, childrenOf, grown, guardianOf, holder, household, info, jobless, roleOf, self, shopOf, SHOPS, spouseOf } from './roles.ts';
+import { adults, ageOf, away, childrenOf, grown, guardianOf, holder, household, info, jobless, loveOf, roleOf, self, shopOf, SHOPS, spouseOf } from './roles.ts';
 import { civilDay, DAY, HOUR, midnightOf, weekday } from './time.ts';
 import { landEvening, resettle, resolveLand } from './land.ts';
 import { capOf, forgetLaw, resolveCustom, resolveLaw } from './laws.ts';
@@ -153,6 +153,7 @@ function leaving(c: Context, p: Person): void {
       ...(p.lonely > 70 ? ['마을에서 외롭다고 느낀다.'] : []),
       friends.length ? `마을에서 가까운 사람은 ${friends.map((x) => info(w, x).name).join(', ')}이다.` : '마을에 가까운 사람이 없다.',
       ...(lost ? [`${josa.eul(info(w, lost).name)} 떠나보낸 뒤로 마음이 무겁다.`] : []),
+      ...(!mate && loveOf(w, p.id) ? [`사귀는 사람인 ${josa.i(info(w, loveOf(w, p.id)!.other).name)} 마을에 있다. 떠나면 헤어지게 된다.`] : []),
       ...(mate ? [`배우자 ${josa.i(info(w, mate).name)} 있다.${childrenOf(w, p.id).some((x) => !grown(w, x)) ? ' 아이도 있다.' : ''} 떠나면 식구가 함께 간다.`] : []),
       '한번 떠나면 다시 돌아오지 못한다.',
     ],
@@ -228,8 +229,13 @@ function depart(c: Context, p: Person, trip: World['town']['going'][string]): vo
 }
 
 /** 마을에서 없어진 사람의 자리와 관계를 정리한다. 기록과 이름은 남는다 */
-export function removePerson(c: Context, p: Person, how: { seq: number; how: 'left' | 'passed' | 'moved'; age: number }): void {
-  const { w, t } = c, id = p.id, role = roleOf(w, id), town = w.town, mine = (key: string) => key.split('|').includes(id);
+export function removePerson(c: Context, p: Person, how: { seq: number; how: 'left' | 'passed' | 'moved'; age: number }, together = false): void {
+  const { w, t } = c, id = p.id, role = roleOf(w, id), town = w.town, mine = (key: string) => key.split('|').includes(id), bound = loveOf(w, id), left = bound && find(w, bound.other);
+  // 연인을 두고 떠나면 두 사람은 헤어진다. 함께 떠나는 길이면 그렇지 않다
+  if (left && how.how !== 'passed' && !together && !town.going[left.id]) {
+    log(c, 'parted', id, 'station-front', bound.love.wed === null ? '헤어짐' : '이혼함', `${josa.i(info(w, id).name)} 마을을 떠나서`, { other: left.id, cause: how.seq, data: { wed: bound.love.wed !== null, away: true } });
+    left.lonely = Math.min(100, left.lonely + 30); town.strain[left.id] = (town.strain[left.id] ?? 0) + 5;
+  }
   cancelPlans(c, id, `${josa.i(info(w, id).name)} 세상을 떠나서`, how.seq);
   w.people = w.people.filter((q) => q !== p);
   w.questions = w.questions.filter((q) => q.who !== id && q.about !== id);

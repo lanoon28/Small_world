@@ -5,8 +5,8 @@ import { removePerson } from '../src/sim/decisions.ts';
 import { applyInput, type Input, type LoggedInput } from '../src/sim/inputs.ts';
 import { random } from '../src/sim/rng.ts';
 import { DAY } from '../src/sim/time.ts';
-import type { World, WorldEvent } from '../src/sim/types.ts';
-import { refusePlan, spots, type Pact, type Plan } from '../src/sim/will.ts';
+import { bondKey, type World, type WorldEvent } from '../src/sim/types.ts';
+import { nearAt, reachOut, refusePlan, sameTale, spots, willDaily, type Pact, type Plan } from '../src/sim/will.ts';
 import { advance, clone, createWorld, now, upgrade, worldHash } from '../src/sim/world.ts';
 import { replay } from './replay.ts';
 
@@ -49,7 +49,7 @@ test('목표, 약속, 빚, 소문이 생겼다가 매듭지어지고, 입력만�
     assert.ok(n('repaid') + n('delayed') + n('dodged') > 0, '빌린 돈의 뒷일');
     const again = replay(first, inputs, w.tick);
     assert.equal(worldHash(again.w), worldHash(w)); assert.deepEqual(again.events, events);
-    for (const g of Object.values(w.will.goals)) assert.ok(g.done < g.times || !g.paid);
+    for (const g of Object.values(w.will.goals)) assert.ok(g.kind === 'near' || g.done < g.times || !g.paid);
   }
 });
 
@@ -81,4 +81,32 @@ test('사람이 떠나면 목표와 빚도 정리되고, 옛 마을에는 빈 �
   const k = x.will; assert.equal(k.goals[p.id], undefined); assert.ok(!k.debts.some((d) => d.from === p.id || d.to === p.id)); assert.ok(Object.values(k.goals).every((g) => !g.helpers.includes(p.id))); assert.ok(k.parties.every((y) => y.host !== p.id && !y.yes.includes(p.id)));
   advance(x, 5 * DAY, () => {});
   const old = clone(createWorld('a', EPOCH)) as Partial<World>; old.rules = 9; delete old.will; const up = upgrade(old as World, () => {}); assert.deepEqual(up.will.goals, {}); advance(up, DAY, () => {});
+});
+
+test('가까워지기는 여러 날 만나 실제로 친해져야 이룬다', () => {
+  const w = createWorld('a', EPOCH), [a, b] = [w.people[0]!.id, w.people[1]!.id], key = bondKey(a, b), events: WorldEvent[] = [], c = { w, t: now(w), emit: (e: WorldEvent) => { events.push(e); } };
+  w.bonds[key] = 40; w.will.goals[a] = { ...plan({ kind: 'near', with: b }), id: 1, at: c.t, seq: 1, paid: true, done: 0, last: -1, helpers: [], from: 40 };
+  w.bonds[key] = 90; willDaily(c); assert.ok(w.will.goals[a], '만나 보지도 않고 이루지는 못한다'); w.bonds[key] = 40;
+  assert.ok(reachOut(w, b, a, c.t)); assert.ok(reachOut(w, a, b, c.t)); assert.equal(w.will.goals[a]!.done, 1, '하루에 한 번만 센다'); assert.ok(!reachOut(w, a, w.people[2]!.id, c.t));
+  w.bonds[key] = nearAt(40) - 1; willDaily(c); assert.ok(w.will.goals[a]); w.bonds[key] = nearAt(40); willDaily(c); assert.equal(w.will.goals[a], undefined); assert.ok(events.some((e) => e.type === 'achieved'));
+  for (const n of [0, 30, 60, 85]) assert.ok(nearAt(n) > n && nearAt(n) <= 97); assert.ok(nearAt(10) - 10 > nearAt(80) - 80, '친할수록 폭이 좁다');
+});
+
+test('말투만 바꾼 같은 소문은 새 소문이 되지 않고, 오래된 말은 그친다', () => {
+  assert.ok(sameTale('소미 씨가 태석 씨한테 청사포 비밀 파헤치려 한다던 거 들었어?', '혹시 소미 씨가 태석 씨한테 청사포 비밀 같은 거 파헤치려 한다고 들은 적은 없어?'));
+  assert.ok(!sameTale('유나가 기태 일 돕는다며 많이 달라졌다던데', '진짜? 나도 우체국에서 유나 씨가 뭔가 중요한 걸 처리 중이라고 들었는데'));
+  const w = createWorld('a', EPOCH), ids = w.people.map((p) => p.id), tell = (a: string, b: string, say: string) => applyInput(w, { kind: 'feel', a, b, place: 'cafe', mood: 'plain', reason: '', cause: 1, pact: { kind: 'tell', by: a, about: ids[4]!, say, tone: 'plain', bent: 'same', rumor: null, origin: null } }, () => {});
+  assert.ok(tell(ids[0]!, ids[1]!, '그 사람이 등대에 보물을 숨겼대')); assert.ok(tell(ids[1]!, ids[2]!, '있잖아 그 사람이 등대에 보물을 숨겼다던데')); assert.equal(w.will.rumors.length, 1);
+  assert.equal(tell(ids[2]!, ids[0]!, '그 사람이 등대에 보물을 숨겼다네'), false, '이미 아는 말');
+  const c = { w, t: now(w) + 22 * DAY, emit: () => {} }; w.will.rumors[0]!.last = c.t; willDaily(c); assert.deepEqual(w.will.rumors[0]!.heard, {});
+  assert.equal(tell(ids[0]!, ids[3]!, '그 사람이 등대에 보물을 숨겼대'), false, '지나간 말은 다시 돌지 않는다'); assert.ok(tell(ids[0]!, ids[3]!, '새벽마다 빵 굽는 냄새가 난다더라'));
+});
+
+test('연인을 두고 떠나면 헤어진 기록이 남고, 함께 가거나 세상을 떠난 때는 그렇지 않다', () => {
+  const run = (how: 'left' | 'moved' | 'passed', together = false, both = false) => {
+    const w = createWorld('a', EPOCH), [p, q] = [w.people[0]!, w.people[1]!], events: WorldEvent[] = []; w.kin.love[bondKey(p.id, q.id)] = { since: now(w), wed: null, seq: 7 };
+    if (both) w.town.going[q.id] = { at: now(w), seq: 1, reason: '' }; const lonely = q.lonely; removePerson({ w, t: now(w), emit: (e) => { events.push(e); } }, p, { seq: 1, how, age: 30 }, together);
+    assert.deepEqual(w.kin.love, {}); const e = events.filter((x) => x.type === 'parted'); if (e.length) { assert.equal(e[0]!.other, q.id); assert.ok(q.lonely > lonely); } return e.length;
+  };
+  assert.deepEqual([run('left'), run('moved'), run('passed'), run('moved', true), run('left', false, true)], [1, 1, 0, 0, 0]);
 });

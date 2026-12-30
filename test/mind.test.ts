@@ -5,7 +5,10 @@ import { badText, mixedSpeech } from '../src/mind/prompts.ts';
 import { applyInput, type Input, type LoggedInput } from '../src/sim/inputs.ts';
 import { random } from '../src/sim/rng.ts';
 import { DAY } from '../src/sim/time.ts';
-import { advance, clone, createWorld, upgrade, worldHash, type World, type WorldEvent } from '../src/sim/world.ts';
+import { learnTown } from '../src/describe.ts';
+import { Mind } from '../src/mind/mind.ts';
+import { Store } from '../src/store.ts';
+import { advance, clone, createWorld, now, upgrade, worldHash, type World, type WorldEvent } from '../src/sim/world.ts';
 import { replay } from './replay.ts';
 
 const EPOCH = Date.UTC(2026, 11, 24, 15) / 1000;
@@ -97,4 +100,16 @@ test('다른 문자가 섞이거나 말높이가 뒤섞인 글은 걸러낸다',
   for (const bad of ['새 낚싯竿을 샀다', 'とても 좋다', '오늘은 good이다', '', '가'.repeat(100), '...!!']) assert.ok(badText(bad, 1, 90), bad);
   assert.equal(mixedSpeech(['바다 좋네요.', '그렇죠?', '아, 맞다.', '내일 또 봐요!'], true), false);
   assert.equal(mixedSpeech(['바다 좋네.', '그렇지요?', '내일 또 봐요!', '그래.'], false), true);
+});
+
+test('서운한 일은 실제로 있었던 일에서만 나오고, 다투거나 화해하면 지난 일이 된다', () => {
+  const store = new Store(':memory:'), w = createWorld('mind', EPOCH), t = now(w) + 5 * DAY, [a, b, c] = w.people.map((p) => p.id) as [string, string, string]; store.create('main', w); learnTown(w);
+  const mind = new Mind({ id: 'main', store, world: () => w, commit: () => {} }, 'm'), e = (seq: number, at: number, type: WorldEvent['type'], actor: string, other: string | null, data: WorldEvent['data'] = null, reason = '까닭'): WorldEvent => ({ seq, at, type, actor, place: 'plaza', activity: '쓰레기 줍기', reason, cause: null, other, data });
+  assert.equal(mind.grudge(a, b, t), null);
+  store.save('main', w, [e(9001, t - 2 * DAY, 'proposed', a, null), e(9002, t - DAY, 'ballot', b, null, { law: 9001, vote: 'no' }), e(9003, t - DAY, 'ballot', c, null, { law: 9001, vote: 'yes' })]);
+  assert.match(mind.grudge(a, b, t)!, /안건 ‘쓰레기 줍기’에 .+ 반대했다/); assert.equal(mind.grudge(b, a, t), mind.grudge(a, b, t)); assert.equal(mind.grudge(a, c, t), null);
+  w.will.rumors.push({ id: 1, about: a, origin: null, first: '밤마다 몰래 나간대', at: t - DAY, last: t, by: c, heard: { [a]: { text: '밤마다 나간대', from: b, hop: 2, at: t - 100 } } });
+  store.save('main', w, [e(9006, t - DAY, 'rumor', c, b, { id: 1, about: a, tone: 'good' })]); assert.equal(mind.grudge(a, c, t), null, '좋게 옮긴 말은 서운하지 않다');
+  store.save('main', w, [e(9007, t - DAY, 'rumor', c, b, { id: 1, about: a, tone: 'bad' })]); assert.match(mind.grudge(a, c, t)!, /밤마다 몰래 나간대/);
+  store.save('main', w, [e(9004, t - 50, 'quarrel', a, c), e(9005, t - 40, 'makeup', a, b)]); assert.equal(mind.grudge(a, c, t), null); assert.equal(mind.grudge(a, b, t), null); store.close();
 });

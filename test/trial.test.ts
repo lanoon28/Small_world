@@ -45,7 +45,7 @@ test('아무렇게나 정해도 돈은 맞고, 폐업과 이주가 실제로 일
 
 test('떠난 사람은 다시 나타나지 않고, 흔적은 기록에만 남는다', () => {
   for (const { w, events } of wild) for (const g of w.town.gone.filter((x) => x.how !== 'moved')) {
-    assert.ok(!events.some((e) => e.seq > g.seq && !['farewell', 'mourn', 'funeral'].includes(e.type) && (e.actor === g.id || e.other === g.id)), g.id);
+    assert.ok(!events.some((e) => e.seq > g.seq && !['farewell', 'mourn', 'funeral', 'parted'].includes(e.type) && (e.actor === g.id || e.other === g.id)), g.id);
     assert.ok(!w.people.some((p) => p.id === g.id) && !JSON.stringify([w.bonds, w.rifts, w.talked, w.appointments, w.questions, w.market.side, w.town.owed, w.town.strain]).replaceAll(`home-${g.id}`, '').includes(g.id), `${g.id} 남은 상태`);
   }
 });

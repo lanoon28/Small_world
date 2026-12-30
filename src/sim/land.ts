@@ -103,6 +103,7 @@ function move(c: Context): void {
     const there = spots.flatMap((r) => r.people.filter((s) => s.friend === id || isFamily(w, s.id, id)).map((s) => ({ s, r })))[0];
     if (there) { n += 0.35; why.push(`${there.r.name}에 먼저 간 ${josa.i(nm(w, there.s.id))} 놀러 오라고 한다.`); }
     if (w.land.found.some((r) => r.found.by === id && spots.includes(r))) { n += 0.3; why.push('내가 찾아낸 곳이다.'); }
+    const love = loveOf(w, id); if (love && love.love.wed === null && find(w, love.other)) { n -= 0.3; why.push(`사귀는 사람인 ${josa.i(nm(w, love.other))} 청사포에 산다. 혼자 옮겨 가면 헤어지게 된다.`); }
     return { n, why };
   };
   const one = adults(w).filter((p) => ageOf(w, p.id) < 62 && p.money >= 45000 && !w.kin.ill[p.id] && !w.town.going[p.id] && w.land.trip?.who !== p.id && !w.kin.due.some((d) => d.a === p.id || d.b === p.id) && !w.kin.rites.some((r) => r.who.includes(p.id)) && t - (w.land.asked[`move:${p.id}`] ?? -1e12) > 60 * DAY)
@@ -195,7 +196,7 @@ export function resettle(c: Context, p: Person, trip: World['town']['going'][str
   cancelPlans(c, id, `${josa.i(nm(w, id))} ${josa.ro(r.name)} 떠나서`, trip.seq);
   const seq = log(c, 'settled', id, r.id, `${josa.ro(r.name)} 옮겨 감`, trip.reason, { cause: trip.seq, data: { region: r.id, money: p.money, role: roleOf(w, id), age, ...(r.first ? {} : { pioneer: true }), ...(trip.thought ? { thought: true } : {}) } });
   w.market.flow.out += p.money;
-  removePerson(c, p, { seq, how: 'moved', age });
+  removePerson(c, p, { seq, how: 'moved', age }, !!together);
   if (together) k.love[together.key] = together.love;
   if (ward) k.ward[id] = ward;
   r.people.push({ id, since: t, money, friend: friend && friend.s >= 20 ? friend.id : null });
@@ -312,6 +313,14 @@ function storm(c: Context, r: Region): void {
   r.seq = log(c, 'wrecked', r.people[0]!.id, r.id, BUILD[what]!.name, '폭풍이 몰아침', { cause: w.weather.seq || r.seq, data: { region: r.id, build: what } });
 }
 
+/** 지금 일손과 철로 하루에 먹을 것이 얼마나 늘거나 주는지, 이 일을 마치는 데 며칠쯤 걸리는지 어림한다 */
+export function forecast(w: World, r: Region, plan: string, t: number): { gain: number; days: number | null } {
+  const s = look(w, r), n = crewOf(w, r).length, b = BUILD[plan], toFood = plan === 'food' ? 0.95 : 0.55, spare = n * (1 - toFood);
+  const gain = Math.round((harvest(w, r, t, n * toFood) - eats(w, r) * (has(r, 'thrift') ? 0.88 : 1)) * 10) / 10;
+  if (!b) return { gain, days: null };
+  const wood = Math.max(0, b.wood - r.wood), cut = Math.min(spare * 0.8, r.trees) * 2 + spare * 0.12;
+  return { gain, days: Math.ceil(wood / Math.max(0.01, cut) + b.work / (spare * (0.8 + s.soil * 0.1) + 0.05)) };
+}
 /** 토요일 저녁마다 한 사람이 다음 한 주의 일을 정한다 */
 function council(c: Context, r: Region): void {
   { const s = look(c.w, r); customs(c, r, [`나는 ${bearing(r.x, r.y)}의 ${KIND[s.kind]} ${r.name}에 산다. 모두 ${r.people.length}명이고, 처음 자리 잡은 지 ${Math.floor((c.t - (r.first?.at ?? c.t)) / DAY)}일이 되었다.`, `먹을 것은 ${Math.floor(r.food / Math.max(0.5, eats(c.w, r)))}일 치, 나무는 숲의 ${Math.round(r.trees)}%가 남았다.${r.hungry ? ` 요즘 ${r.hungry}일째 배를 곯는다.` : ''}`, r.built.length ? `그동안 ${[...new Set(r.built)].map((b) => BUILD[b]!.name).join(', ')} 따위를 지었다.` : '아직 임시 오두막뿐이다.']); }
@@ -321,10 +330,12 @@ function council(c: Context, r: Region): void {
   const days = Math.floor(r.food / Math.max(0.5, eat)), full = r.people.length >= rooms(r), can = Object.keys(BUILD).filter((b) => (b === 'field' ? r.fields < 6 && s.soil > 0.08 : b === 'house' ? houses(r) < 8 : !r.built.includes(b)) && (b !== 'link' || r.built.includes('store')) && (b !== 'store' || r.fields > 0 || s.fish > 0.5));
   const month = monthOf(t), reap = month >= 7 && month <= 11 && days < Math.min(45, (store(r) / Math.max(1, eat)) * 0.85);
   const fallback = days < 8 || r.hungry ? 'food' : !r.built.includes('well') ? 'well' : r.fields * 2 < crew.length * 0.8 && can.includes('field') && month < 10 ? 'field' : reap ? 'food' : r.wood < 12 && r.trees > 20 ? 'wood' : can.includes('store') ? 'store' : full && can.includes('house') ? 'house' : can.includes('link') ? 'link' : r.trees < 25 ? 'plant' : can.includes('shrine') ? 'shrine' : 'food';
-  const list = [...can.map((b) => ({ id: b, label: `${josa.eul(BUILD[b]!.name)} ${b === 'field' ? '일구기' : b === 'well' ? '파기' : '짓기'}. ${BUILD[b]!.why} (나무 ${BUILD[b]!.wood})` })), { id: 'food', label: '한 주 동안 먹을 것 마련에 힘쓰기' }, ...(r.trees > 6 ? [{ id: 'wood', label: '숲의 나무를 베어 쌓아 두기' }] : []), ...(r.trees < 60 ? [{ id: 'plant', label: '나무를 심어 숲을 되살리기' }] : []), ...(r.hungry > 5 ? [{ id: 'leave', label: '모두 짐을 싸서 이곳을 떠나기' }] : [])];
+  // 한 주 뒤에 몇 일치가 남는지까지 셈해 준다. 무엇을 고를지는 그 사람의 몫이다
+  const later = (plan: string) => Math.max(0, Math.floor((r.food + forecast(w, r, plan, t).gain * 7) / Math.max(0.5, eat)));
+  const list = [...can.map((b) => ({ id: b, label: `${josa.eul(BUILD[b]!.name)} ${b === 'field' ? '일구기' : b === 'well' ? '파기' : '짓기'}. ${BUILD[b]!.why}. 나무 ${BUILD[b]!.wood}만큼 쓰고 ${forecast(w, r, b, t).days}일쯤 걸린다. 한 주 뒤 먹을 것은 ${later(b)}일치` })), { id: 'food', label: `한 주 동안 먹을 것 마련에 힘쓰기. 한 주 뒤 먹을 것은 ${later('food')}일치` }, ...(r.trees > 6 ? [{ id: 'wood', label: '숲의 나무를 베어 쌓아 두기' }] : []), ...(r.trees < 60 ? [{ id: 'plant', label: '나무를 심어 숲을 되살리기' }] : []), ...(r.hungry > 5 ? [{ id: 'leave', label: '모두 짐을 싸서 이곳을 떠나기' }] : [])];
   pose(c, {
     who: one.id, kind: 'council', ref: t, place: r.id, minutes: 60, fallback, options: list,
-    facts: [...(r.customs?.length ? [`이곳의 풍습: ${r.customs.map((x) => `${x.title}(${WAYS[x.way]})`).join(', ')}.`] : []), `나는 ${bearing(r.x, r.y)}의 ${KIND[s.kind]} ${r.name}에 산다. 이번 주에 다 함께 할 일을 내가 정한다.`, `사람은 ${r.people.length}명이고 ${rooms(r)}명까지 살 수 있다. 일할 사람은 ${crew.length}명이다.`, `지금은 ${month}월이다. 겨울에는 밭에서 거둘 것이 거의 없고, 곳간에는 ${Math.floor(store(r) / Math.max(0.5, eat))}일치까지 쌓을 수 있다.`, `먹을 것은 ${days}일치 남았다.${r.hungry ? ` 끼니를 거른 날이 ${r.hungry}일째 이어진다.` : ''} 쌓아 둔 나무는 ${Math.round(r.wood)}, 숲은 처음을 ${Math.round(s.wood * 100)}이라 하면 지금 ${Math.round(r.trees)}이다.`, `지금까지 지은 것: ${r.built.length ? [...new Set(r.built)].map((b) => `${BUILD[b]!.name}${r.built.filter((x) => x === b).length > 1 ? ` ${r.built.filter((x) => x === b).length}곳` : ''}`).join(', ') : '임시 오두막 두 채뿐이다'}.`, ...(s.kind === 'river' || s.kind === 'mountain' ? ['숲을 많이 베면 큰비에 물이 불어 아랫마을까지 넘칠 수 있다.'] : [])],
+    facts: [...(r.customs?.length ? [`이곳의 풍습: ${r.customs.map((x) => `${x.title}(${WAYS[x.way]})`).join(', ')}.`] : []), `나는 ${bearing(r.x, r.y)}의 ${KIND[s.kind]} ${r.name}에 산다. 이번 주에 다 함께 할 일을 내가 정한다.`, `사람은 ${r.people.length}명이고 ${rooms(r)}명까지 살 수 있다. 일할 사람은 ${crew.length}명이다.`, `지금은 ${month}월이다. 겨울에는 밭에서 거둘 것이 거의 없고, 곳간에는 ${Math.floor(store(r) / Math.max(0.5, eat))}일치까지 쌓을 수 있다.`, `먹을 것은 ${days}일치 남았다.${days >= 20 ? ' 한동안은 굶을 걱정이 없다.' : days < 8 ? ' 곧 떨어진다.' : ''}${r.hungry ? ` 끼니를 거른 날이 ${r.hungry}일째 이어진다.` : ''} 쌓아 둔 나무는 ${Math.round(r.wood)}, 숲은 처음을 ${Math.round(s.wood * 100)}이라 하면 지금 ${Math.round(r.trees)}이다.`, `지금까지 지은 것: ${r.built.length ? [...new Set(r.built)].map((b) => `${BUILD[b]!.name}${r.built.filter((x) => x === b).length > 1 ? ` ${r.built.filter((x) => x === b).length}곳` : ''}`).join(', ') : '임시 오두막 두 채뿐이다'}.${!r.built.length && r.first && t - r.first.at > 14 * DAY ? ` 자리 잡은 지 ${Math.floor((t - r.first.at) / DAY)}일이 되도록 아무것도 짓지 못했다.` : ''}`, ...(s.kind === 'river' || s.kind === 'mountain' ? ['숲을 많이 베면 큰비에 물이 불어 아랫마을까지 넘칠 수 있다.'] : [])],
   });
 }
 

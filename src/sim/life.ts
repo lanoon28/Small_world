@@ -5,7 +5,7 @@ import { places, travel, W } from './map.ts';
 import { byId, type Block, type Resident } from './residents.ts';
 import { hearts, riteFor } from './kin.ts';
 import { SET_OUT } from './land.ts';
-import { ageOf, away, grown, guardianOf, homeOf, info, isFamily, jobless, loveOf, roleOf, self, shopOf } from './roles.ts';
+import { ageOf, away, grown, guardianOf, homeOf, info, isFamily, jobless, loveOf, roleOf, self, shopOf, SHOPS } from './roles.ts';
 import { random } from './rng.ts';
 import { civilDay, HOUR, midnightOf, secondOfDay, weekday } from './time.ts';
 import { bondKey, log, type Action, type Appointment, type Context, type Person, type Question, type World } from './types.ts';
@@ -15,7 +15,7 @@ import { homeMeal, reap, receive, SHORT, wages } from './economy.ts';
 import { novelty, ready, worksite } from './town.ts';
 import { banned, caught, charm, dares, restsOn, withhold } from './laws.ts';
 import { shutIn } from './woe.ts';
-import { bought, partyFor, savingFor, stepped, stepsOf, whisper } from './will.ts';
+import { bought, partyFor, reachOut, savingFor, stepped, stepsOf, whisper } from './will.ts';
 import { isBad, isDark, weatherName } from './weather.ts';
 import { won } from './won.ts';
 
@@ -254,7 +254,8 @@ export function decide(c: Context, p: Person): void {
   // 곧 일하러 가야 하면 조금 덜 고파도 미리 먹는다
   const beforeWork = commitments.some((x) => x.promise === undefined && x.at - t < 2 * HOUR);
   if (p.hunger > (beforeWork ? 18 : 40)) {
-    const thrift = p.money < wish.cost ? 1.3 : 0.8;
+    // 모으는 돈을 빼고도 지갑이 넉넉하면 한 끼 값과 가는 길이 덜 아깝다
+    const thrift = p.money < wish.cost ? 1.3 : 0.8, ease = easeOf(w, p);
     // 평소보다 비싸진 가게는 발길이 뜸해진다
     const meal = (place: string, activity: string, minutes: number, cost: number, bonus: number, dear = 0) => {
       if (place !== r.home && indoors) return;
@@ -262,7 +263,7 @@ export function decide(c: Context, p: Person): void {
       options.push({
         kind: 'eat', place, activity, minutes, cost, atLeast: 15,
         reason: p.hunger <= 40 ? (grown(w, p.id) ? '일하러 가기 전에 먹어 둠' : '공부하러 가기 전에 먹어 둠') : place === r.home ? '배가 고픔' : `배가 고프고 ${josa.i(places[place]!.name)} 열려 있음`,
-        score: (beforeWork ? 62 : 30) + p.hunger * 1.2 + bonus - (cost / 100) * thrift - go(place) / 30 + roll() * 16 - (dear > 0 ? (dear / 100) * 3 : 0),
+        score: (beforeWork ? 62 : 30) + p.hunger * 1.2 + bonus + (place === r.home ? 0 : ease * 14) - (cost / 100) * thrift * (1 - ease * 0.5) - (go(place) / 30) * (1 - ease * 0.5) + roll() * 16 - (dear > 0 ? (dear / 100) * 3 : 0),
       });
     };
     const hour = secondOfDay(t) / HOUR;
@@ -443,6 +444,21 @@ function picture(c: Context, p: Person, a: Action): void {
   });
 }
 
+/** 모으는 돈을 빼고도 지갑이 얼마나 넉넉한지 0~1 */
+function easeOf(w: World, p: Person): number {
+  const wish = savingFor(w, p); return grown(w, p.id) ? Math.max(0, Math.min(1, (p.money - (wish.kind === 'spare' ? 0 : wish.cost) - 60000) / 200000)) : 0;
+}
+/** 일터를 비울 수 없는 점심때, 지갑이 넉넉하면 문을 연 가게에서 시켜 먹기도 한다. 시킬지는 날마다 한 번 마음이 정해진다 */
+function lunch(c: Context, p: Person): void {
+  const { w, t } = c, hour = secondOfDay(t) / HOUR, a = p.action!;
+  if (hour < 11 || hour >= 14 || p.hunger <= 30 || w.woe.thin[p.id]) return;
+  const mood = random({}, w.seed, `lunch:${p.id}:${civilDay(t)}`), ease = easeOf(w, p); if (mood >= ease * 0.25) return;
+  const open = SHOPS.filter((s) => s !== a.place && isOpen(w, s, t) && p.money >= w.market.menu[s] + 3000); if (!open.length) return;
+  const shop = open[Math.floor((mood / (ease * 0.25)) * open.length)]!, cost = w.market.menu[shop];
+  p.money -= cost; p.hunger = 5; receive(w.market, shop, 'eat', cost);
+  log(c, 'meal', p.id, a.place, shop === 'cafe' ? '카페 점심 시켜 먹기' : '빵집 빵 시켜 먹기', '일터를 비울 틈이 없어서', { cause: a.seq, data: { cost, from: shop } });
+}
+
 /** 1분마다 욕구가 변한다 */
 export function live(c: Context, p: Person): void {
   if (away(c.w, p.id)) return;
@@ -459,7 +475,7 @@ export function live(c: Context, p: Person): void {
   if (working && a!.side === undefined && self(c.w, p.id).staffMeal && p.hunger > 45) {
     p.hunger = 5;
     log(c, 'meal', p.id, a!.place, '직원 식사', '일하는 중에 끼니를 해결함', { cause: a!.seq });
-  }
+  } else if (working && !self(c.w, p.id).staffMeal) lunch(c, p);
 }
 
 /** 배달: 15분쯤마다 다른 집으로 간다 */
@@ -504,7 +520,7 @@ export function mingle(c: Context): void {
     if (!told && roll() > (busy === 2 ? 0.08 : busy === 1 ? 0.12 : 0.25)) continue;
     const first = w.talked[key] === undefined && w.bonds[key] === undefined;
     const rift = w.rifts[key]; // 다툰 사이는 말을 섞어도 가까워지지 않는다
-    const bond = (w.bonds[key] = closer(w.bonds[key] ?? 0, rift ? 0 : 3));
+    const bond = (w.bonds[key] = closer(w.bonds[key] ?? 0, rift ? 0 : reachOut(w, a.id, b.id, t) ? 4 : 3)); // 가까워지려고 마음먹은 사이는 더 살갑게 군다
     w.talked[key] = t;
     a.lonely = Math.max(0, a.lonely - 35); b.lonely = Math.max(0, b.lonely - 35);
     const seq = log(c, 'talk', a.id, a.place, '이야기를 나눔', first ? '처음으로 말을 나눔' : '마주침', { other: b.id, cause: b.action!.seq, data: { bond, first } });

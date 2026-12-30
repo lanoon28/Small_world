@@ -61,7 +61,7 @@ export function describe(e: WorldEvent): string {
     case 'activity': return `${who}, ${e.activity}`;
     case 'deliver': return `${who}, ${place}에 우편물을 전함`;
     case 'paid': return `${who}, ${e.activity} ${d.hours}시간에 ${won(Number(d.pay))} 벎`;
-    case 'meal': return `${who}, 일터에서 식사`;
+    case 'meal': return d.from ? `${who}, ${e.activity}` : `${who}, 일터에서 식사`;
     case 'bought': return `${who}, ${josa.eul(e.activity)} ${won(Number(d.cost))}에 삼`;
     case 'rent': return `${who}, 집세와 공과금 ${won(Number(d.cost))} 냄`;
     case 'talk': return d.first ? `${pair}, ${place}에서 처음 말을 나눔` : `${pair}, ${place}에서 이야기를 나눔`;

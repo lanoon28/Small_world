@@ -6,7 +6,7 @@ import { describe, learnTown } from '../src/describe.ts';
 import { choiceTask } from '../src/mind/prompts.ts';
 import { writePaper } from '../src/newspaper.ts';
 import { applyInput, type Input, type LoggedInput } from '../src/sim/inputs.ts';
-import { frontier } from '../src/sim/land.ts';
+import { forecast, frontier } from '../src/sim/land.ts';
 import { random } from '../src/sim/rng.ts';
 import { away, childrenOf, grown, guardianOf, spouseOf } from '../src/sim/roles.ts';
 import { CELL, survey } from '../src/sim/terra.ts';
@@ -121,4 +121,12 @@ test('화면, 신문, 주민의 말에 바깥땅이 바르게 나온다', () => 
     assert.ok(q.options.length >= 2 && !/undefined|NaN/.test(task.system + task.user), kind);
   }
   assert.ok(!away(run.w, 'nobody'));
+});
+
+test('정착지의 일은 며칠쯤 걸리고 먹을 것이 얼마나 남는지 셈해서 알려 준다', () => {
+  const w = createWorld('a', EPOCH), t = now(w), id = w.people[0]!.id, spot = [[1, 0], [0, 1], [1, 1], [-1, 0], [0, -1], [2, 0]].find(([x, y]) => survey(w.seed, x!, y!).livable)!;
+  const r: World['land']['found'][number] = { id: 'r1', x: spot[0]!, y: spot[1]!, name: '새터', found: { by: id, at: t, seq: 1 }, first: { by: id, at: t - 30 * DAY }, empty: null, people: [{ id, since: t, money: 0, friend: null }], food: 40, wood: 6, trees: 40, fields: 0, built: [], work: 0, plan: 'food', seq: 1, hungry: 0 };
+  const food = forecast(w, r, 'food', t), well = forecast(w, r, 'well', t), store = forecast(w, r, 'store', t);
+  assert.equal(food.days, null); assert.ok(food.gain > well.gain, '짓는 동안은 덜 거둔다'); assert.ok(well.days! > 3 && well.days! < 40 && store.days! > well.days!);
+  assert.ok(forecast(w, { ...r, people: [...r.people, { id: w.people[1]!.id, since: t, money: 0, friend: null }] }, 'well', t).days! < well.days!, '둘이면 더 빠르다');
 });

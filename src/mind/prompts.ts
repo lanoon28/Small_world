@@ -65,8 +65,10 @@ export function choiceTask(q: Question, t: number, memories: Memory[]): Task<{ o
 export type Scene = {
   t: number; a: string; b: string; place: string; activityA: string; activityB: string; weather: string;
   bond: number; first: boolean; met: string | null; promise: string | null; rift: string | null; grudge: string | null;
-  /** 이번에 꺼낼 화제 */
-  topic: string;
+  /** 이번에 꺼낼 화제와 말문을 여는 방식 */
+  topic: string; opening: string;
+  /** 입에 오른 사람 가운데 지금 마을에 없는 사람의 사정 */
+  absent: string[];
   /** 저마다 마음에 둔 목표와 형편 */
   heartA: string[]; heartB: string[];
   memoriesA: Memory[]; memoriesB: Memory[];
@@ -90,15 +92,16 @@ export function talkTask(s: Scene): Task<Talk> {
     s.first ? '두 사람은 오늘 처음 말을 나눈다.' : `친한 정도는 100 가운데 ${Math.round(s.bond)}이다.`,
     tieOf(s.a, s.b) && `${tieOf(s.a, s.b)}.`,
     s.promise && `이 대화 끝에 약속을 잡는다: ${s.promise}.`,
-    s.grudge && !s.rift && `아직 풀지 못한 일: ${s.grudge}`,
+    ...s.absent,
+    s.grudge && !s.rift && `서운할 만한 일: ${s.grudge}. 이 일을 꺼낼지 덮어 둘지는 두 사람의 성격에 달렸다.`,
     s.rift && `두 사람은 다툰 뒤 아직 화해하지 않았다: ${s.rift}`,
   ].filter(Boolean).join('\n');
   return {
     system: `${world()}\n마을 사람 둘이 나누는 짧은 대화를 쓴다. ${RULES}`,
     user: `${who(s.a)}\n${josa.i(A)} 떠올리는 일:\n${recalled(s.t, s.memoriesA)}\n${mindOf(s.heartA)}\n${who(s.b)}\n${josa.i(B)} 떠올리는 일:\n${recalled(s.t, s.memoriesB)}\n${mindOf(s.heartB)}\n상황:\n${facts}\n\n` +
       `두 사람이 번갈아 말하는 4~6줄 대화를 쓴다. 한 줄은 45자 이내다. 둘 다 끝까지 ${polite ? '해요체 존댓말(~해요, ~네요)' : '친한 사이의 반말(~해, ~야, ~네)'}만 쓴다. ` +
-      `각자의 말투와 관심사가 드러나게 하고, 인사말과 날씨 이야기는 빼고 곧바로 화제로 들어간다. 느낌이나 사고방식을 늘어놓지 말고, 요즘 실제로 하는 일과 물건, 사람, 곤란한 점을 구체적으로 말한다. 서로 칭찬만 주고받지 말고, "사람마다 다르다" 같은 말로 얼버무리지 않는다.${s.promise ? '' : ' 부탁하거나, 만날 날을 잡거나, 돈을 빌리거나, 거절할 수 있다. 숨기고 싶은 것은 둘러대거나 거짓말을 해도 된다. 그럴 까닭이 없으면 그냥 이야기만 한다.'}\n` +
-      `mood는 대화가 끝난 뒤의 사이다. 대부분의 대화는 평범함이다. 속마음을 나누거나 도움을 주고받았을 때만 가까워짐, 실망하거나 불편해졌으면 서먹함${s.rift ? ', 마음을 풀었으면 화해' : s.grudge ? ', 서운함이 터져 언성을 높였으면 다툼' : ''}. "${ofB}"에는 이 대화에서 드러난 ${B}의 모습을, "${ofA}"에는 ${A}의 모습을 적는다. 각각 25자 안팎의 한 문장이고, "알게 되었다" 같은 말은 붙이지 않는다.`,
+      `각자의 말투와 관심사가 드러나게 하고, 인사말과 날씨 이야기는 빼고 곧바로 화제로 들어간다. 첫마디는 ${s.opening}. "요즘"이나 "요즘 마을에"로 말문을 열지 않는다. 느낌이나 사고방식을 늘어놓지 말고, 요즘 실제로 하는 일과 물건, 사람, 곤란한 점을 구체적으로 말한다. 서로 칭찬만 주고받지 말고, "사람마다 다르다" 같은 말로 얼버무리지 않는다.${s.promise ? '' : ' 부탁하거나, 만날 날을 잡거나, 돈을 빌리거나, 거절할 수 있다. 숨기고 싶은 것은 둘러대거나 거짓말을 해도 된다. 그럴 까닭이 없으면 그냥 이야기만 한다.'} 생각이 다르면 다르다고 말해도 되지만, 까닭 없이 쏘아붙이지는 않는다.\n` +
+      `mood는 이 대화로 두 사람의 사이가 어떻게 달라졌는지다. 소식이나 할 일을 주고받거나 생각이 조금 달랐을 뿐이면 평범함, 고민을 털어놓거나 함께 웃거나 도움을 주고받아 마음이 통했으면 가까워짐, 한쪽이 정말로 마음이 상한 채 끝났으면 서먹함${s.rift ? ', 마음을 풀었으면 화해' : s.grudge ? ', 서운함이 터져 언성을 높였으면 다툼' : ''}. "${ofB}"에는 이 대화에서 드러난 ${B}의 모습을, "${ofA}"에는 ${A}의 모습을 적는다. 각각 25자 안팎의 한 문장이고, "알게 되었다" 같은 말은 붙이지 않는다.`,
     schema: object({
       lines: { type: 'array', minItems: 4, maxItems: 6, items: object({ who: { type: 'string', enum: [A, B] }, text: text(80) }) },
       mood: { type: 'string', enum: moods }, [ofB]: text(80), [ofA]: text(80),
