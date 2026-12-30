@@ -15,7 +15,7 @@ export type Tale = { title: string; text: string; model: string };
 const COLUMNS = 'seq, at, type, actor, place, activity, reason, cause, other, data';
 
 /** 경제와 마을 살림의 큰일 */
-const CIVIC = "'damage', 'price', 'menu', 'hours', 'hired', 'grant', 'vote', 'started', 'built', 'ruined', 'shut', 'invest', 'aid', 'left', 'moved', 'engaged', 'wedding', 'birth', 'took', 'retired', 'adopted', 'passed', 'found', 'settled', 'raised', 'wrecked', 'hunger', 'joined', 'deserted', 'returned', 'flood', 'achieved', 'gathering', 'dodged', 'proposed', 'lawed', 'rejected', 'repealed', 'taxed', 'doled', 'fined', 'erected', 'custom', 'plague', 'plagueend', 'blight', 'blightend', 'sown', 'fire', 'doused', 'burned', 'lodged', 'rehomed', 'poached', 'spared', 'spurned', 'grudge', 'feud', 'truce'";
+const CIVIC = "'damage', 'price', 'menu', 'hours', 'hired', 'grant', 'vote', 'started', 'built', 'ruined', 'shut', 'invest', 'aid', 'left', 'moved', 'engaged', 'wedding', 'birth', 'took', 'retired', 'adopted', 'passed', 'found', 'settled', 'raised', 'wrecked', 'hunger', 'joined', 'deserted', 'returned', 'flood', 'achieved', 'gathering', 'dodged', 'proposed', 'lawed', 'rejected', 'repealed', 'taxed', 'doled', 'fined', 'erected', 'custom', 'spent', 'stall', 'labor', 'plague', 'plagueend', 'blight', 'blightend', 'sown', 'fire', 'doused', 'burned', 'lodged', 'rehomed', 'poached', 'spared', 'spurned', 'grudge', 'feud', 'truce'";
 
 export class Store {
   private db: DatabaseSync;

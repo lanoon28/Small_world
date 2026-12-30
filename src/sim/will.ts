@@ -7,6 +7,9 @@ import { pose } from './pose.ts';
 import { random } from './rng.ts';
 import { ageOf, away, bondOf, homeOf, info, self, spouseOf } from './roles.ts';
 import { civilDay, DAY, HOUR, midnightOf, weekday } from './time.ts';
+import { forgetSpend, resolveSpend, spendDaily, type Stall } from './spend.ts';
+import { forgetTies, resolveTies, tiesDaily, type Chill } from './ties.ts';
+import { matters } from './matters.ts';
 import { ready } from './town.ts';
 import { bondKey, log, type Action, type Context, type Person, type Question, type World } from './types.ts';
 import { won } from './won.ts';
@@ -30,16 +33,22 @@ export type Will = {
   works: { who: string[]; text: string; place: string; at: number; seq: number }[];
   parties: { id: number; host: string; text: string; place: string; at: number; seq: number; yes: string[]; no: string[];
     /** 마을 규칙으로 정한 모임. 연 사람이 없어도 열린다 */
-    town?: true }[];
+    town?: true;
+    /** 다 같이 밭일을 하는 모임 */
+    labor?: true }[];
   debts: { id: number; from: string; to: string; amount: number; due: number; put: number; seq: number }[];
   rumors: Rumor[];
+  /** 서먹함이 쌓인 사이와, 한동안 피하기로 한 사이가 끝나는 때 */
+  chill: Record<string, Chill>; apart: Record<string, number>;
+  /** 고친 집과 고친 때, 큰돈을 쓸지 다음에 물을 때, 쉬는 날 여는 좌판 */
+  homes: Record<string, number>; spend: Record<string, number>; stalls: Record<string, Stall>;
 };
-export const createWill = (): Will => ({ count: 0, goals: {}, own: {}, next: {}, ended: {}, skills: {}, works: [], parties: [], debts: [], rumors: [] });
+export const createWill = (): Will => ({ count: 0, goals: {}, own: {}, next: {}, ended: {}, skills: {}, works: [], parties: [], debts: [], rumors: [], chill: {}, apart: {}, homes: {}, spend: {}, stalls: {} });
 
 const find = (w: World, id: string): Person | undefined => w.people.find((p) => p.id === id);
 const nm = (w: World, id: string): string => info(w, id).name;
 const mark = (thought: boolean): { thought?: true } => (thought ? { thought: true } : {});
-const SPOTS = ['plaza', 'beach', 'pier', 'station-front', 'flowers', 'forest', 'riverside', 'island', 'library', 'cafe', 'records', 'gallery', 'workshop', 'harbor', 'graves', 'bakery', 'post', 'lighthouse'];
+const SPOTS = ['plaza', 'beach', 'pier', 'station-front', 'flowers', 'forest', 'riverside', 'island', 'library', 'cafe', 'records', 'gallery', 'workshop', 'harbor', 'graves', 'bakery', 'post', 'lighthouse', 'farm'];
 /** 목표를 두고 드나들 수 있는 곳 */
 export const spots = (w: World): string[] => SPOTS.filter((id) => ready(w, id) && !((id === 'cafe' || id === 'bakery') && w.market.shut[id]));
 export const placeName = (id: string): string => (id === 'home' ? '집' : places[id]?.name ?? '');
@@ -73,9 +82,21 @@ export function willEvening(c: Context): void {
     if (ageOf(w, p.id) < 13 || w.town.going[p.id] || away(w, p.id) || w.kin.ill[p.id]) continue;
     k.next[p.id] ??= t + Math.floor(random({}, w.seed, `aim:${p.id}`) * 4) * DAY;
     if (t < k.next[p.id]! || n >= 5) continue;
+    if (underway(w, p.id, t)) { k.next[p.id] = t + 4 * DAY; continue; } // 한창 하고 있는 일은 끊지 않는다
     n++; k.next[p.id] = t + DAY; // 답을 못 들으면 내일 다시
     pose(c, { who: p.id, kind: 'aim', ref: t, place: homeOf(w, p.id), minutes: 60, fallback: 'keep', options: [{ id: 'keep', label: '이대로 지내기' }, { id: 'new', label: '새 목표 세우기' }, { id: 'drop', label: '그만두기' }], facts: standing(w, p) });
   }
+}
+/** 목표가 잘 나아가고 있는지. 나흘 넘게 손을 놓았거나 너무 오래 끌면 다시 생각해 본다 */
+export function underway(w: World, id: string, t: number): boolean {
+  const g = w.will.goals[id]; if (!g || !g.paid || g.kind === 'get' || !g.done) return false;
+  return civilDay(t) - g.last <= 4 && t - g.at < (g.kind === 'near' ? 35 : 10 + g.times * 2.5) * DAY;
+}
+const COMMON = /^(청사포|마을|나만|기록|담기|담는|담아|하기|만들|남기|함께|새로운)/;
+const words = (s: string): string[] => [...new Set(s.replace(/[^가-힣\d ]/g, ' ').split(/\s+/).filter((x) => x && !COMMON.test(x)).map((x) => x.slice(0, 2)))];
+/** 말만 조금 바꾼 같은 목표인지. 흔한 말을 뺀 낱말이 절반 넘게 겹치면 같다고 본다 */
+export function sameGoal(a: string, b: string): boolean {
+  const x = words(a), y = new Set(words(b)), n = Math.min(x.length, y.size); return a === b || n > 0 && x.filter((s) => y.has(s)).length / n >= 0.5;
 }
 /** 목표를 세울 때 알아야 할 형편 */
 function standing(w: World, p: Person): string[] {
@@ -88,9 +109,17 @@ function standing(w: World, p: Person): string[] {
     ...(k.skills[p.id]?.length ? [`익힌 것: ${k.skills[p.id]!.join(', ')}.`] : []),
     `지갑에 ${won(p.money)}이 있다. ${day ? `하루 일하면 ${won(day)}쯤 벌고, ` : ''}집세로 매주 ${won(RENT)}이 나간다.`,
     ...(mine.length ? [`${mine.map((d) => `${nm(w, d.from)}에게 ${won(d.amount)}`).join(', ')}을 빌렸다.`] : []),
+    ...matters(w).filter((x) => x.weight > 1 && x.about !== p.id).slice(0, 2).map((x) => `지금 마을 형편: ${x.text}.`),
     `외로움은 100 가운데 ${Math.round(p.lonely)}, 지루함은 ${Math.round(p.boredom)}이다.`,
     near.length ? `아는 사람: ${near.map((x) => `${nm(w, x.id)}(친한 정도 ${Math.round(x.bond)})`).join(', ')}.` : '아직 아는 사람이 거의 없다.',
   ];
+}
+/** 이야기할 때 쓰는 말. 몇 번째인지까지 세어 말하는 사람은 없다 */
+export function howFar(w: World, id: string): string {
+  const g = w.will.goals[id]; if (!g) return '';
+  if (!g.paid) return `${josa.eul(g.need || g.text)} 살 돈을 모으고 있다`;
+  if (g.kind === 'near') return g.done > 2 ? '자주 만나 이야기하고 있다' : '아직 몇 번 이야기하지 못했다';
+  const n = g.done / g.times; return !g.done ? '아직 시작하지 못했다' : n < 0.35 ? '막 시작했다' : n < 0.75 ? '반쯤 했다' : '거의 다 했다';
 }
 export function progress(w: World, id: string): string {
   const g = w.will.goals[id], p = find(w, id); if (!g || !p) return '';
@@ -115,6 +144,7 @@ function resolveAim(c: Context, q: Question): void {
   if (!q.thought) return;
   k.next[id] = t + (q.answer === 'keep' ? 8 : 10) * DAY;
   if (q.answer === 'keep') return;
+  if (old && q.answer === 'new' && q.plan && (q.plan.kind === 'near' || old.kind === 'near' ? q.plan.with === old.with : sameGoal(old.text, q.plan.text))) return; // 말만 바꾼 같은 목표면 하던 것을 이어 간다
   if (old) end(c, id, 'dropped', q.answer === 'new' ? '마음이 다른 데로 옮겨 감' : q.reason, true);
   if (q.answer !== 'new' || !q.plan || refusePlan(w, id, q.plan)) return;
   const x = q.plan, bond = x.with ? Math.round(bondOf(w, id, x.with)) : 0;
@@ -165,7 +195,14 @@ export function stepped(c: Context, p: Person, a: Action): void {
   const today = civilDay(c.t);
   if (p.id === a.aim) { if (g.last === today) return; g.last = today; }
   g.done++;
+  if (a.place === 'farm') tend(c, 1);
   if (g.done >= g.times && find(c.w, a.aim!)) achieve(c, a.aim!);
+}
+/** 밭일을 거든 손. 작물이 조금 더 자라고, 병이 든 밭은 조금 일찍 회복한다 */
+export function tend(c: Context, n: number): void {
+  const { w, t } = c, m = w.market, b = w.woe.blight;
+  m.tended = t; m.crop = m.crop.map((g) => Math.min(1000, g + n * 3));
+  if (b) b.until -= n * 0.35 * DAY;
 }
 export function bought(c: Context, p: Person): void { const g = c.w.will.goals[p.id]; if (!g || g.paid) return; g.paid = true; if (g.kind === 'get') achieve(c, p.id); }
 /** 새벽마다: 가까워졌는지, 기다리던 사람이 아직 있는지 */
@@ -178,10 +215,11 @@ export function willDaily(c: Context): void {
   // 오래된 말은 더 옮기지 않는다. 무슨 말이었는지는 한동안 남겨, 같은 말이 새 소문처럼 다시 돌지 않게 한다
   for (const r of k.rumors) { const gone = w.town.gone.findLast((g) => g.id === r.about); if (t - r.at > 21 * DAY || t - r.last > 14 * DAY || gone && !find(w, r.about) && t - gone.at > 7 * DAY) r.heard = {}; }
   k.rumors = k.rumors.filter((r) => t - r.at < 60 * DAY);
+  tiesDaily(w, t); spendDaily(c);
 }
 
 // ── 모임 ──
-function invite(c: Context, host: string, g: Goal, seq: number): void {
+export function invite(c: Context, host: string, g: Pick<Goal, 'text' | 'place' | 'helpers'>, seq: number): void {
   const { w, t } = c, k = w.will, off = [2, 3, 4, 5].find((d) => { const day = civilDay(t) + d; return weekday(day) === self(w, host).off; }) ?? 3;
   const at = midnightOf(civilDay(t) + off) + 15 * HOUR, id = ++k.count, place = g.place === 'home' ? 'plaza' : g.place;
   k.parties.push({ id, host, text: g.text, place, at, seq, yes: [host, ...g.helpers.filter((x) => find(w, x))], no: [] });
@@ -199,6 +237,13 @@ export function holdParties(c: Context): void {
     if (t < x.at + 30 * 60) continue;
     k.parties = k.parties.filter((y) => y !== x);
     const here = w.people.filter((p) => p.place === x.place && !p.goal && p.action?.begun != null && !away(w, p.id)), came = here.filter((p) => x.yes.includes(p.id));
+    if (x.labor) {
+      if (!came.length) { log(c, 'cancelled', x.host, x.place, x.text, '아무도 오지 않음', { cause: x.seq, data: { party: true } }); continue; }
+      const sick = w.woe.blight !== null; tend(c, came.length);
+      for (const p of came) { p.lonely = Math.max(0, p.lonely - 30); p.fatigue = Math.min(100, p.fatigue + 6); }
+      log(c, 'labor', x.host, x.place, x.text, '', { cause: x.seq, data: { n: came.length, who: came.map((p) => p.id).join(','), sick } });
+      continue;
+    }
     if (x.town ? !came.length : !came.some((p) => p.id === x.host)) { if (find(w, x.host)) log(c, 'cancelled', x.host, x.place, x.text, x.town ? '아무도 오지 않음' : '연 사람이 오지 못함', { cause: x.seq, data: { party: true } }); continue; }
     const seq = log(c, 'gathering', x.host, x.place, x.text, '', { cause: x.seq, data: { n: came.length, who: came.map((p) => p.id).join(','), ...(x.town ? { town: true } : {}) } });
     for (let i = 0; i < came.length; i++) { came[i]!.lonely = Math.max(0, came[i]!.lonely - 50); for (let j = i + 1; j < came.length; j++) { const key = bondKey(came[i]!.id, came[j]!.id); w.bonds[key] = closer(w.bonds[key] ?? 0, 4); } }
@@ -292,6 +337,8 @@ export function resolveWill(c: Context, q: Question): void {
   const { w, t } = c, k = w.will, reason = (rule: string) => q.reason || rule;
   switch (q.kind) {
     case 'aim': resolveAim(c, q); return;
+    case 'chill': case 'olive': resolveTies(c, q); return;
+    case 'spend': resolveSpend(c, q); return;
     case 'invite': { const x = k.parties.find((y) => y.id === q.ref); if (x) (q.answer === 'go' ? x.yes : x.no).push(q.who); return; }
     case 'repay': {
       const d = k.debts.find((x) => x.id === q.ref), p = find(w, q.who)!, lender = d && find(w, d.from);
@@ -323,4 +370,5 @@ export function forgetWill(w: World, id: string): void {
   k.debts = k.debts.filter((d) => d.from !== id && d.to !== id); k.parties = k.parties.filter((x) => x.host !== id);
   for (const x of k.parties) x.yes = x.yes.filter((y) => y !== id);
   for (const r of k.rumors) if (r.by !== id) delete r.heard[id];
+  forgetTies(w, id); forgetSpend(w, id);
 }

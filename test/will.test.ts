@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import { removePerson } from '../src/sim/decisions.ts';
 import { applyInput, type Input, type LoggedInput } from '../src/sim/inputs.ts';
 import { random } from '../src/sim/rng.ts';
-import { DAY } from '../src/sim/time.ts';
+import { civilDay, DAY } from '../src/sim/time.ts';
 import { bondKey, type World, type WorldEvent } from '../src/sim/types.ts';
-import { nearAt, reachOut, refusePlan, sameTale, spots, willDaily, type Pact, type Plan } from '../src/sim/will.ts';
+import { nearAt, reachOut, refusePlan, sameGoal, sameTale, spots, underway, willDaily, type Pact, type Plan } from '../src/sim/will.ts';
 import { advance, clone, createWorld, now, upgrade, worldHash } from '../src/sim/world.ts';
 import { replay } from './replay.ts';
 
@@ -68,12 +68,19 @@ test('할 수 없는 목표만 돌려보내고, 이루지 못할 목표는 그�
 });
 
 test('목표를 바꾸면 열흘은 다시 묻지 않는다', () => {
-  const w = createWorld('a', EPOCH), id = w.people[0]!.id, asked: number[] = []; applyInput(w, { kind: 'mind', on: true }, () => {});
+  const w = createWorld('a', EPOCH), id = w.people[0]!.id, asked: number[] = [], WHAT = ['책장', '우산꽂이', '나무 새', '물레방아', '연']; applyInput(w, { kind: 'mind', on: true }, () => {});
   while (w.tick < 40 * DAY) {
     advance(w, 600, () => {});
-    for (const q of w.questions.filter((x) => x.kind === 'aim' && x.answer === null)) { if (q.who === id) asked.push(q.asked); applyInput(w, { kind: 'answer', id: q.id, option: 'new', reason: '', plan: plan({ times: 40 }) }, () => {}); }
+    for (const q of w.questions.filter((x) => x.kind === 'aim' && x.answer === null)) { if (q.who === id) asked.push(q.asked); applyInput(w, { kind: 'answer', id: q.id, option: 'new', reason: '', plan: plan({ text: `${WHAT[asked.length % 5]} 만들기`, times: 30, need: '좋은 나무', cost: 900_000 }) }, () => {}); }
   }
   assert.ok(asked.length >= 3); for (let i = 1; i < asked.length; i++) assert.ok(asked[i]! - asked[i - 1]! >= 10 * DAY, `${(asked[i]! - asked[i - 1]!) / DAY}일 만에 다시 물음`);
+});
+
+test('나아가고 있는 목표는 묻지 않고, 말만 바꾼 목표는 하던 것으로 본다', () => {
+  assert.ok(sameGoal('청사포의 빛을 담은 사진첩 만들기', '나만의 빛을 담은 사진첩 남기기')); assert.ok(!sameGoal('작은 책장 만들기', '기타 배우기'));
+  const w = createWorld('a', EPOCH), id = w.people[0]!.id, g = { ...plan({ times: 10 }), id: 1, at: now(w), seq: 1, paid: true, done: 4, last: civilDay(now(w)), helpers: [], from: 0 }; w.will.goals[id] = g;
+  assert.ok(underway(w, id, now(w) + DAY)); assert.ok(!underway(w, id, now(w) + 6 * DAY), '손을 놓은 지 오래면 다시 묻는다');
+  g.last += 40; assert.ok(!underway(w, id, now(w) + 40 * DAY), '너무 오래 끌면 다시 묻는다'); g.last -= 40; g.paid = false; assert.ok(!underway(w, id, now(w) + DAY), '돈을 못 모으는 중이면 묻는다');
 });
 
 test('사람이 떠나면 목표와 빚도 정리되고, 옛 마을에는 빈 칸이 생긴다', () => {

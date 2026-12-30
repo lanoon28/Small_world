@@ -9,7 +9,7 @@ export type Writing =
   | { kind: 'diary'; seq: number; at: number; model: string; who: string; other: null; body: { text: string; note: string } };
 export type Memory = { seq: number; at: number; text: string; about: string | null; weight: number };
 
-const WEIGHT: Partial<Record<WorldEvent['type'], number>> = { plague: 6, guarded: 5, sown: 6, thinned: 5, fed: 6, doused: 7, burned: 9, lost: 9, lodged: 8, turned: 4, rehomed: 8, poached: 7, begged: 7, spared: 6, spurned: 7, grudge: 7, truce: 7, proposed: 5, lawed: 5, rejected: 4, repealed: 4, fined: 5, erected: 6, custom: 5, aimed: 4, achieved: 8, dropped: 4, gathering: 5, teamed: 4, lent: 5, repaid: 4, delayed: 3, dodged: 7, rumor: 3, cleared: 5, found: 8, named: 5, settled: 8, council: 2, hunger: 5, joined: 5, letter: 4, returned: 7, quarrel: 6, makeup: 6, broken: 5, bought: 4, moved: 4, met: 3, choice: 2, sighting: 1.8, raid: 2.5, planted: 1.5, gift: 3.5, hours: 4, hired: 3.5, built: 3, shut: 7, left: 6, farewell: 6, aid: 6, invest: 5, menu: 2, ballot: 1, confess: 5, couple: 6, refused: 5, engaged: 6, wedding: 9, parted: 8, expecting: 6, held: 9, grown: 5, took: 5, retired: 6, adopted: 8, sick: 1.5, healed: 2.5, mourn: 9 };
+const WEIGHT: Partial<Record<WorldEvent['type'], number>> = { plague: 6, guarded: 5, sown: 6, thinned: 5, fed: 6, spent: 6, stall: 2.5, labor: 4, doused: 7, burned: 9, lost: 9, lodged: 8, turned: 4, rehomed: 8, poached: 7, begged: 7, spared: 6, spurned: 7, grudge: 7, truce: 7, proposed: 5, lawed: 5, rejected: 4, repealed: 4, fined: 5, erected: 6, custom: 5, aimed: 4, achieved: 8, dropped: 4, gathering: 5, teamed: 4, lent: 5, repaid: 4, delayed: 3, dodged: 7, rumor: 3, cleared: 5, found: 8, named: 5, settled: 8, council: 2, hunger: 5, joined: 5, letter: 4, returned: 7, quarrel: 6, makeup: 6, broken: 5, bought: 4, moved: 4, met: 3, choice: 2, sighting: 1.8, raid: 2.5, planted: 1.5, gift: 3.5, hours: 4, hired: 3.5, built: 3, shut: 7, left: 6, farewell: 6, aid: 6, invest: 5, menu: 2, ballot: 1, confess: 5, couple: 6, refused: 5, engaged: 6, wedding: 9, parted: 8, expecting: 6, held: 9, grown: 5, took: 5, retired: 6, adopted: 8, sick: 1.5, healed: 2.5, mourn: 9 };
 export const MEMORABLE = [...Object.keys(WEIGHT), 'talk'];
 
 /** 겪은 사람의 눈으로 적는다. 누가 누구에게 한 일인지 헷갈리지 않게 한다. */
@@ -36,7 +36,10 @@ export function toldBy(id: string, e: WorldEvent): string {
     case 'menu': return `${place} ${e.place === 'cafe' ? '식사' : '빵'} 값을 ${won(Number(e.data?.before))}에서 ${won(Number(e.data?.price))}으로 바꿨다. ${e.reason}`;
     case 'ballot': if (e.data?.law) return `마을 회의에서 ‘${e.activity}’에 ${e.data.vote === 'yes' ? '찬성' : '반대'}했다. ${e.reason}`; return `마을 투표에서 ${josa.eul(e.activity)} 골랐다`;
     case 'moved': return `청사포로 이사 와 ${e.reason}`;
-    case 'choice': return `${e.activity}. ${e.reason}`;
+    case 'choice': return mine ? `${e.activity}. ${e.reason}` : `${describe(e)}. ${e.reason}`;
+    case 'spent': return `큰맘 먹고 ${won(Number(e.data!.cost))}을 썼다. ${e.activity}. ${e.reason}`;
+    case 'stall': return Number(e.data!.n) ? `광장에 좌판을 열어 ${josa.eul(e.activity)} ${e.data!.n}명에게 팔았다` : `광장에 좌판을 열었지만 ${josa.eul(e.activity)} 아무도 사 가지 않았다`;
+    case 'labor': return `이웃 ${e.data!.n}명과 밭에 나가 함께 일했다`;
     case 'confess': { const said = e.activity.replace(/말함$/, '말했다').replace(/물어봄$/, '물었다'); return mine ? `${other}에게 ${said}` : `${josa.i(other)} 나에게 ${said}`; }
     case 'couple': return `${josa.gwa(other)} ${e.activity === '연인이 됨' ? '연인이 되었다' : '천천히 만나 보기로 했다'}`;
     case 'refused': return e.data?.propose ? (mine ? `${other}에게 결혼은 아직이라고 말했다` : `${josa.i(other)} 결혼은 아직이라고 말했다`) : mine ? `${other}의 마음을 받아들이지 않았다` : `${josa.i(other)} 내 마음을 받아들이지 않았다`;

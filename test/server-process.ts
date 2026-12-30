@@ -15,8 +15,8 @@ export async function start(env: Record<string, string>): Promise<ChildProcess> 
   return p;
 }
 export async function ready(p: ChildProcess): Promise<void> {
-  for await (const chunk of p.stdout!) if (String(chunk).includes('http://')) return;
-  throw new Error('서버가 시작되지 않음');
+  // 다 읽고도 통로를 열어 둔다. 닫으면 서버가 다음 줄을 찍다가 꺼진다
+  await new Promise<void>((done, fail) => { p.stdout!.on('data', (chunk) => { if (String(chunk).includes('http://')) done(); }); p.once('exit', () => fail(new Error('서버가 시작되지 않음'))); });
 }
 export async function kill(p: ChildProcess, signal: NodeJS.Signals): Promise<void> {
   const gone = once(p, 'exit'); p.kill(signal); await gone;

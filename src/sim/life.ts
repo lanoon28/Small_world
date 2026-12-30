@@ -15,6 +15,8 @@ import { homeMeal, reap, receive, SHORT, wages } from './economy.ts';
 import { novelty, ready, worksite } from './town.ts';
 import { banned, caught, charm, dares, restsOn, withhold } from './laws.ts';
 import { shutIn } from './woe.ts';
+import { mended, sell, STAND } from './spend.ts';
+import { apart, shuns } from './ties.ts';
 import { bought, partyFor, reachOut, savingFor, stepped, stepsOf, whisper } from './will.ts';
 import { isBad, isDark, weatherName } from './weather.ts';
 import { won } from './won.ts';
@@ -143,7 +145,7 @@ export function decide(c: Context, p: Person): void {
   if (patient && !ill && w.kin.ill[patient] && t < bedtime(w, r, t) - HOUR && p.fatigue < 85) options.push({ kind: 'leisure', place: homeOf(w, patient), activity: '간호', reason: `${josa.i(info(w, patient).name)} 앓고 있음`, minutes: 180, score: p.hunger > 60 ? 60 : 205, cap: bedtime(w, r, t) });
 
   const indoors = shutIn(w, p.id, t), party = ill || indoors ? null : partyFor(w, p.id, t, go);
-  if (party) options.push({ kind: 'leisure', place: party.place, activity: party.host === p.id ? '모임 열기' : '모임에 가기', reason: party.text, minutes: 120, cap: party.at + 90 * MIN, score: party.host === p.id ? 215 : 160 });
+  if (party) options.push({ kind: 'leisure', place: party.place, activity: party.labor ? '밭 울력' : party.host === p.id ? '모임 열기' : '모임에 가기', reason: party.text, minutes: 120, cap: party.at + 90 * MIN, score: party.host === p.id ? 215 : 160 });
 
   // ── 먼 길을 나서는 날 ──
   const far = w.land.trip;
@@ -305,6 +307,7 @@ export function decide(c: Context, p: Person): void {
     const guests = dark ? 0 : l.place === 'flowers' ? around(w, 'flowers', 'butterfly').length : l.place === 'forest' ? around(w, 'forest', 'rabbit').length : 0;
     if (guests >= 4) { score += Math.min(5, guests * 0.5); why.push(l.place === 'flowers' ? '나비가 많이 날아다님' : '토끼가 자주 보임'); }
     if (l.place === 'cafe') { if (p.money < 8000) continue; score -= 8; }
+    if (shuns(w, p.id, l.place, t)) score -= 30; // 피하는 사람이 있는 곳은 가지 않는다
     if (taste >= 4) why.unshift('좋아하는 곳');
     else if (p.lonely > 60) why.unshift('사람이 보고 싶음');
     options.push({
@@ -317,6 +320,8 @@ export function decide(c: Context, p: Person): void {
     if (indoors && s.place !== r.home || !isOpen(w, s.place, t + go(s.place)) || age < 15 && dark || places[s.place]!.outdoor && (sky.kind === 'storm' || sky.kind === 'rain')) continue;
     options.push({ kind: 'leisure', place: s.place, activity: s.activity, reason: s.reason, minutes: s.minutes, atLeast: 32, aim: s.owner, score: (s.owner === p.id ? 62 : 48) + roll() * 18 - p.fatigue * 0.2 - go(s.place) / 60 });
   }
+  const stall = w.will.stalls[p.id], hourStall = secondOfDay(t) / HOUR;
+  if (stall && !indoors && !ill && weekday(civilDay(t)) === r.off && hourStall >= 10 && hourStall < 14 && civilDay(stall.last) !== civilDay(t) && !['rain', 'storm'].includes(sky.kind)) options.push({ kind: 'leisure', place: 'plaza', activity: STAND, reason: `${stall.item} 팔기`, minutes: 180, atLeast: 60, score: 120 });
   const missed = w.kin.lost[p.id]?.at(-1);
   if (missed && !indoors && !dark && !isBad(sky.kind)) options.push({ kind: 'leisure', place: 'graves', activity: `${josa.eul(info(w, missed).name)} 찾아가기`, reason: '보고 싶어서', minutes: 30, atLeast: 15, score: 6 + p.lonely * 0.25 + roll() * 34 - go('graves') / 40 });
   options.push({
@@ -424,6 +429,7 @@ export function finish(c: Context, p: Person): void {
     log(c, 'paid', p.id, a.place, a.activity, '', { cause: a.seq, data: { pay, hours: Math.round(((t - a.begun) / HOUR) * 10) / 10, ...(tax ? { tax } : {}) } });
   } else if (a.activity === '앓아누움') return;
   else if (a.kind === 'eat') { const thin = w.woe.thin[p.id] !== undefined && a.place === r.home; if (thin) p.fatigue = Math.min(100, p.fatigue + 5); p.hunger = Math.max(0, p.hunger - (thin ? 55 : 85) * Math.min(1, (t - a.begun) / (15 * MIN))); }
+  else if (a.activity === STAND) sell(c, p, a);
   else if (a.aim) stepped(c, p, a);
   else if (a.kind === 'sleep') { if (ageOf(w, p.id) >= 3) log(c, 'activity', p.id, a.place, a.activity === '낮잠' ? '낮잠에서 깸' : '일어남', shiftsOn(w, r, civilDay(t)).length ? (grown(w, p.id) ? '일하는 날' : '공부하는 날') : '쉬는 날', { cause: a.seq }); }
 }
@@ -466,7 +472,7 @@ export function live(c: Context, p: Person): void {
   const add = (key: 'hunger' | 'fatigue' | 'boredom' | 'lonely', perHour: number) => { p[key] = Math.max(0, Math.min(100, p[key] + perHour / 60)); };
   const asleep = kind === 'sleep', working = kind === 'work' || kind === 'overtime';
   add('hunger', asleep ? 3 : 8);
-  add('fatigue', asleep ? -13 : a?.activity === '목욕' ? -14 : kind === 'leisure' && a!.place === self(c.w, p.id).home ? 1 : working ? 6.5 : 4.5);
+  add('fatigue', asleep ? (mended(c.w, a!.place, c.t) ? -15 : -13) : a?.activity === '목욕' ? -14 : kind === 'leisure' && a!.place === self(c.w, p.id).home ? 1 : working ? 6.5 : 4.5);
   add('boredom', kind === 'leisure' || kind === 'meet' ? -30 : asleep ? -2 : working ? 6 : 3);
   add('lonely', asleep ? 0 : 2.5);
   // 앓아누운 사람은 머리맡에 놓인 죽을 조금씩 먹는다
@@ -508,7 +514,8 @@ const DATES: Record<string, string> = {
 
 export function mingle(c: Context): void {
   const { w, t } = c, roll = () => random(w.rng, w.seed, 'social');
-  const around = w.people.filter((p) => !p.goal && p.action?.begun != null && p.action.kind !== 'sleep' && ageOf(w, p.id) >= 6 && !away(w, p.id));
+  const around = w.people.filter((p) => !p.goal && p.action?.begun != null && p.action.kind !== 'sleep' && ageOf(w, p.id) >= 6 && !away(w, p.id)), crowd: Record<string, number> = {};
+  for (const p of around) crowd[p.place!] = (crowd[p.place!] ?? 0) + 1;
   for (let i = 0; i < around.length; i++) for (let j = i + 1; j < around.length; j++) {
     const a = around[i]!, b = around[j]!;
     if (a.place !== b.place) continue;
@@ -516,8 +523,10 @@ export function mingle(c: Context): void {
     // 집에서는 식구끼리 하루에 한 번쯤 이야기한다
     if (home && (homeOf(w, a.id) !== a.place || homeOf(w, b.id) !== a.place || !isFamily(w, a.id, b.id))) continue;
     if (t - (w.talked[key] ?? -Infinity) < (home ? 20 : 3) * HOUR) continue;
+    if (!told && !home && apart(w, a.id, b.id, t)) continue; // 한동안 마주치지 않기로 했다
+    // 사람이 북적여도 한 사람이 나눌 수 있는 이야기는 그만큼 늘지 않는다
     const busy = Number(a.action!.kind === 'work') + Number(b.action!.kind === 'work');
-    if (!told && roll() > (busy === 2 ? 0.08 : busy === 1 ? 0.12 : 0.25)) continue;
+    if (!told && roll() > (busy === 2 ? 0.08 : busy === 1 ? 0.12 : 0.25) * Math.min(1, 6 / (crowd[a.place!]! - 1)) ** 2) continue;
     const first = w.talked[key] === undefined && w.bonds[key] === undefined;
     const rift = w.rifts[key]; // 다툰 사이는 말을 섞어도 가까워지지 않는다
     const bond = (w.bonds[key] = closer(w.bonds[key] ?? 0, rift ? 0 : reachOut(w, a.id, b.id, t) ? 4 : 3)); // 가까워지려고 마음먹은 사이는 더 살갑게 군다

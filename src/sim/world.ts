@@ -13,6 +13,8 @@ import * as josa from './josa.ts';
 import { closeMotion, createLaws, lawDaily, lawEvening, lawWeek } from './laws.ts';
 import { createWoe, fireOut, woeHour } from './woe.ts';
 import { createWill, holdParties, willDaily, willEvening } from './will.ts';
+import { spendEvening } from './spend.ts';
+import { tiesEvening } from './ties.ts';
 import { healRifts } from './inputs.ts';
 import { cost, places, routesTo, W } from './map.ts';
 import { byId, residents, type Resident } from './residents.ts';
@@ -23,7 +25,7 @@ import { isBad, updateWeather, weatherName } from './weather.ts';
 export { now, type Person, type World, type WorldEvent } from './types.ts';
 
 /** 같은 저장본이 다른 결과를 낼 수 있는 규칙 변경을 할 때 올린다. */
-export const RULES_VERSION = 14;
+export const RULES_VERSION = 16;
 
 export function createWorld(seed: string, epoch: number): World {
   const w = {
@@ -42,7 +44,7 @@ export function createWorld(seed: string, epoch: number): World {
 export function upgrade(old: { rules: number }, emit: (e: WorldEvent) => void): World {
   if (old.rules === RULES_VERSION) return old as World;
   const w = older(old, emit);
-  w.land ??= createLand(); w.pace ??= 1; w.will ??= createWill(); w.laws ??= createLaws(); w.woe ??= createWoe();
+  w.land ??= createLand(); w.pace ??= 1; w.will = { ...createWill(), ...w.will }; w.laws ??= createLaws(); w.woe ??= createWoe();
   // 살던 사람들에게 나이와 가족 칸이 생긴다. 이미 빈집에 들어와 살던 사람은 그 집에 그대로 산다
   if (!w.kin || !Object.keys(w.kin.born).length) { w.kin = createKin(); for (const p of w.people) setAge(w, p.id); }
   return w;
@@ -126,7 +128,7 @@ function everyMinute(c: Context): void {
       return { ...p, x: gate.x, y: gate.y, nx: gate.x, ny: gate.y, place: 'station-front', fatigue: 30 };
     });
     if (s === 18 * HOUR) visitors(c);
-    if (s === 19 * HOUR) { evening(c); willEvening(c); lawEvening(c); }
+    if (s === 19 * HOUR) { evening(c); willEvening(c); lawEvening(c); tiesEvening(c); spendEvening(c); }
     if (s === 20 * HOUR && weekday(planDay(t)) === 0) openPoll(c);
   }
   settleQuestions(c);

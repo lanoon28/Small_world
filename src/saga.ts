@@ -9,7 +9,7 @@ import { advance, clone, now, upgrade, type World, type WorldEvent } from './sim
 const WEIGHT: Partial<Record<WorldEvent['type'], number>> = {
   passed: 9, burned: 9, plague: 9, deserted: 9, shut: 8, wedding: 8, settled: 8, feud: 8, species: 8, left: 7, birth: 7, blight: 7, flood: 7,
   built: 6, lawed: 6, adopted: 6, truce: 6, extinct: 6, ruined: 5, repealed: 5, achieved: 5, doused: 5, rehomed: 5, plagueend: 5, engaged: 5, hunger: 5, found: 5, drought: 5,
-  blightend: 4, erected: 4, moved: 4, raised: 4, returned: 4, fire: 4, wrecked: 4, quarrel: 3, confess: 3, grudge: 3, poached: 3, price: 3, vote: 3, proposed: 3, rejected: 3, spurned: 3, custom: 3, gathering: 3, retired: 3,
+  blightend: 4, erected: 4, moved: 4, raised: 4, returned: 4, fire: 4, wrecked: 4, quarrel: 3, confess: 3, grudge: 3, poached: 3, price: 3, vote: 3, proposed: 3, rejected: 3, spurned: 3, custom: 3, gathering: 3, retired: 3, spent: 3, labor: 2,
   makeup: 2, sick: 2, damage: 2, hours: 2, hired: 2, lodged: 2, sown: 2, fed: 2, aid: 2, begged: 2, spared: 2, expecting: 2, raid: 1, menu: 1, started: 1, thinned: 1, guarded: 1, explored: 1,
 };
 export const KEPT = Object.keys(WEIGHT);

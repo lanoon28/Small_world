@@ -8,6 +8,7 @@ import { random } from './rng.ts';
 import { adults, ageOf, away, childrenOf, grown, homeOf, info, self, SHOPS } from './roles.ts';
 import { civilDay, DAY, HOUR, midnightOf, secondOfDay, weekday } from './time.ts';
 import { placeName, spots } from './will.ts';
+import { matters } from './matters.ts';
 import { log, type Context, type Person, type Question, type World } from './types.ts';
 import { won } from './won.ts';
 
@@ -22,6 +23,7 @@ export type Effect =
   | { kind: 'rest'; day: number }
   | { kind: 'cap'; shop: Shop; price: number }
   | { kind: 'thing'; place: string; cost: number }
+  | { kind: 'labor'; day: number }
   | { kind: 'word' };
 export type Motion = { title: string; why: string; effect: Effect; repeal: number | null };
 export type Law = { id: number; title: string; why: string; by: string; at: number; seq: number; yes: number; no: number; effect: Effect; next: number };
@@ -37,7 +39,8 @@ export type Laws = {
   line: string[];
 };
 export const createLaws = (): Laws => ({ count: 0, list: [], motion: null, things: [], past: [], taken: 0, line: [] });
-export const MAX_LAWS = 8;
+/** 실제로 하는 일이 있는 규칙의 수와, 벌 없는 약속의 수. 약속은 두 달이 지나면 흐지부지된다 */
+export const MAX_LAWS = 8, MAX_WORDS = 3, WORD_LIFE = 60 * DAY;
 const LIMIT: Record<Shop, [number, number]> = { cafe: [500, 2000], bakery: [300, 1200] };
 const RICH = 200_000, POOR = 40_000;
 
@@ -56,6 +59,7 @@ export function terms(e: Effect): string {
     case 'rest': return `${DAYS[e.day]}에는 온 마을이 일을 쉰다`;
     case 'cap': return `${placeName(e.shop)}의 ${e.shop === 'cafe' ? '식사' : '빵'} 값을 ${won(e.price)}보다 비싸게 받지 않는다`;
     case 'thing': return `마을 돈 ${won(e.cost)}을 들여 ${placeName(e.place)}에 세운다`;
+    case 'labor': return `매주 ${DAYS[e.day]} 저녁 6시에 모두 밭에 나가 농사일을 함께 한다`;
     case 'word': return '벌은 없고 서로 지키기로 약속한다';
   }
 }
@@ -69,7 +73,8 @@ export function refuseMotion(w: World, x: Motion): string | null {
   const text = (s: unknown, min: number, max: number) => typeof s === 'string' && s.length >= min && s.length <= max, int = (n: number, lo: number, hi: number) => Number.isInteger(n) && n >= lo && n <= hi, e = x.effect;
   if (!text(x.title, 3, 40) || !text(x.why, 0, 100)) return '알아볼 수 없는 안건';
   if (x.repeal !== null) return w.laws.list.some((l) => l.id === x.repeal) ? null : '없는 규칙';
-  if (w.laws.list.length >= MAX_LAWS && e.kind !== 'thing') return '규칙이 너무 많음';
+  const words = w.laws.list.filter((l) => l.effect.kind === 'word').length;
+  if (e.kind === 'word' ? words >= MAX_WORDS : e.kind !== 'thing' && w.laws.list.length - words >= MAX_LAWS) return e.kind === 'word' ? '말뿐인 약속이 이미 많음' : '규칙이 너무 많음';
   if (w.laws.things.some((y) => y.title === x.title)) return '이미 세운 것';
   if (w.laws.list.some((l) => l.title === x.title || JSON.stringify(l.effect) === JSON.stringify(e) && e.kind !== 'word')) return '이미 있는 규칙';
   if ('place' in e && !spots(w).includes(e.place)) return '갈 수 없는 곳';
@@ -80,8 +85,9 @@ export function refuseMotion(w: World, x: Motion): string | null {
     case 'feast': return [7, 14, 28].includes(e.every) && int(e.cost, 0, 200_000) ? null : '열 수 없는 모임';
     case 'ban': return int(e.from, 0, 23) && int(e.to, 0, 24) && e.from !== e.to && int(e.fine, 0, 50_000) ? null : '정할 수 없는 시간';
     case 'rest': return int(e.day, 0, 6) && !of(w, 'rest').length ? null : '쉴 수 없는 날';
-    case 'cap': return SHOPS.includes(e.shop) && int(e.price, ...LIMIT[e.shop]) ? null : '정할 수 없는 값';
+    case 'cap': return !SHOPS.includes(e.shop) || !int(e.price, ...LIMIT[e.shop]) ? '정할 수 없는 값' : e.price > w.market.menu[e.shop] * 1.25 ? '지금 값보다 훨씬 높아 아무것도 바꾸지 않는 값' : null;
     case 'thing': return int(e.cost, 5000, 1_000_000) ? null : '정할 수 없는 값';
+    case 'labor': return int(e.day, 0, 6) && !of(w, 'labor').length ? null : '정할 수 없는 날';
     case 'word': return null;
     default: return '모르는 규칙';
   }
@@ -98,16 +104,18 @@ export function lawEvening(c: Context): void {
   k.line = list.slice(0, 3).map(({ p }) => p.id);
   nextVoice(c);
 }
-function nextVoice(c: Context): void {
+export function nextVoice(c: Context): void {
   const { w, t } = c, id = w.laws.line.shift(), p = w.people.find((x) => x.id === id);
   if (p) pose(c, { who: p.id, kind: 'motion', ref: t, place: homeOf(w, p.id), minutes: 90, fallback: 'none', options: [{ id: 'none', label: '내지 않는다' }, { id: 'new', label: '새 안건' }, { id: 'repeal', label: '있는 규칙 없애기' }], facts: townState(w, p) });
 }
 function townState(w: World, p: Person): string[] {
   const all = adults(w), poor = all.filter((x) => x.money < POOR), lonely = all.filter((x) => x.lonely > 60), old = w.people.filter((x) => ageOf(w, x.id) >= 70), kids = w.people.filter((x) => !grown(w, x.id)), m = w.market;
+  const now = matters(w).filter((x) => x.weight > 1).slice(0, 4);
   return [
+    ...(now.length ? [`지금 마을이 겪는 어려움: ${now.map((x) => x.text).join('. ')}.`] : []),
     `마을에는 ${w.people.length}명이 산다. 어른이 ${all.length}명${kids.length ? `, 아이가 ${kids.length}명` : ''}${old.length ? `, 일흔이 넘은 이가 ${old.length}명` : ''}이다. 마을 금고에는 ${won(m.till.town)}이 있다.`,
     ...(poor.length ? [`집세도 빠듯한 사람이 ${poor.length}명이다.`] : []), ...(lonely.length > 1 ? [`요즘 외로워 보이는 사람이 ${lonely.length}명이다.`] : []), ...(m.lost.rabbit > 900 ? ['토끼가 밭을 많이 뜯었다.'] : []),
-    ...(w.woe.plague?.known ? [`마을에 ${josa.i(w.woe.plague.name)} 돈다. 지금까지 ${w.woe.plague.hit.length}명이 걸렸${w.woe.plague.dead ? `고 ${w.woe.plague.dead}명이 세상을 떠났` : ''}다. 같은 자리에 있으면 옮는다.`] : []), ...(w.woe.blight ? [`밭에 ${josa.i(w.woe.blight.name)} 들어 채소가 ${won(vegPrice(m))}까지 올랐다.`] : []), ...(w.woe.burnt.length ? [`불에 탄 집이 ${w.woe.burnt.length}채 있다.`] : []), ...(w.woe.feuds.some((f) => f.open) ? ['이웃 정착지와 등을 지고 지낸다.'] : []),
+    ...(w.woe.blight ? ['여럿이 밭일을 거들면 병든 밭이 조금 일찍 살아난다.'] : []), ...(w.woe.plague?.known ? ['같은 자리에 있으면 병이 옮는다.'] : []),
     ...SHOPS.map((s) => (m.shut[s] ? `${josa.i(places[s]!.name)} 문을 닫았다.` : `${placeName(s)} ${s === 'cafe' ? '식사는' : '빵은'} ${won(m.menu[s])}이다.`)),
     ...(Object.keys(w.rifts).length ? [`다투고 풀지 않은 사이가 ${Object.keys(w.rifts).length}쌍 있다.`] : []),
     `나는 ${self(w, p.id).job}이고, 하루에 ${won(self(w, p.id).blocks.reduce((n, b) => n + b.end - b.start, 0) * self(w, p.id).wage)}쯤 번다. 지갑에 ${won(p.money)}이 있고, 피로가 100 가운데 ${Math.round(p.fatigue)}, 외로움이 ${Math.round(p.lonely)}, 지루함이 ${Math.round(p.boredom)}이다.`,
@@ -125,6 +133,7 @@ function mine(w: World, p: Person, e: Effect): string {
     case 'cap': return r.blocks[0]?.place === e.shop ? '내가 일하는 가게의 값이다. 재료값이 오르면 버티기 어려울 수 있다.' : '나는 사 먹는 쪽이다.';
     case 'ban': case 'feast': case 'thing': { const n = r.tastes[e.place] ?? 0; return n >= 4 ? `${josa.eun(placeName(e.place))} 내가 가장 좋아하는 곳이다.` : n >= 2 ? `${josa.eun(placeName(e.place))} 내가 가끔 가는 곳이다.` : `${josa.eun(placeName(e.place))} 나는 잘 가지 않는 곳이다.`; }
     case 'rest': return r.off === e.day ? '나는 원래 그날 쉰다.' : week ? `나는 하루 벌이 ${won(Math.round(week / 6))}을 못 벌게 된다.` : '나는 일이 없어 달라지는 것이 없다.';
+    case 'labor': return r.role === 'sora' || r.id === 'sora' ? '내가 맡은 밭이다. 일손이 늘면 한결 낫다.' : `나도 저녁에 나가 몸을 써야 한다. 지금 피로는 100 가운데 ${Math.round(p.fatigue)}이다.`;
     default: return '';
   }
 }
@@ -138,6 +147,7 @@ function leaning(w: World, p: Person, x: Motion): number {
     case 'ban': return 0.3 - (r.tastes[e.place] ?? 0.5) / 4;
     case 'rest': return p.fatigue / 70 - 0.4;
     case 'cap': return r.blocks[0]?.place === e.shop ? -1 : 0.6;
+    case 'labor': return r.duty * 0.15 - p.fatigue / 160 + (w.woe.blight ? 0.3 : 0);
     case 'word': return 0.3;
   } })();
   return x.repeal !== null ? -s : s;
@@ -174,13 +184,14 @@ export function closeMotion(c: Context): void {
     log(c, 'repealed', x.by, 'plaza', x.title, `찬성 ${yes}, 반대 ${no}`, { cause: x.seq, data }); return;
   }
   const seq = log(c, 'lawed', x.by, 'plaza', x.title, `찬성 ${yes}, 반대 ${no}`, { cause: x.seq, data }), e = x.effect;
-  k.list.push({ id: ++k.count, title: x.title, why: x.why, by: x.by, at: t, seq, yes, no, effect: e, next: e.kind === 'feast' ? nextSaturday(t) : 0 });
+  k.list.push({ id: ++k.count, title: x.title, why: x.why, by: x.by, at: t, seq, yes, no, effect: e, next: e.kind === 'feast' ? nextOn(t, 6) : e.kind === 'labor' ? nextOn(t, e.day) : 0 });
   if (e.kind === 'cap' && !w.market.shut[e.shop] && w.market.menu[e.shop] > e.price) {
     const before = w.market.menu[e.shop]; w.market.menu[e.shop] = e.price;
     log(c, 'menu', e.shop, e.shop, '값 내림', `${x.title} 규칙에 따라`, { cause: seq, data: { price: e.price, before } });
   }
 }
-const nextSaturday = (t: number): number => { const d = civilDay(t); return midnightOf(d + ((6 - weekday(d) + 7) % 7 || 7)) + 18 * HOUR; };
+/** 다음번 그 요일 저녁 6시 */
+const nextOn = (t: number, day: number): number => { const d = civilDay(t); return midnightOf(d + ((day - weekday(d) + 7) % 7 || 7)) + 18 * HOUR; };
 
 // ── 규칙이 하는 일 ──
 /** 번 돈에서 떼는 세금. 금고에 넣고, 뗀 돈이 얼마인지 알려 준다 */
@@ -236,6 +247,12 @@ export function lawDaily(c: Context): void {
       const cost = Math.min(e.cost, m.till.town); m.till.town -= cost; m.flow.out += cost;
       if (spots(w).includes(e.place) && l.next > t) w.will.parties.push({ id: ++w.will.count, host: l.by, text: l.title, place: e.place, at: l.next, seq: l.seq, yes: w.people.filter((p) => ageOf(w, p.id) >= 6).map((p) => p.id), no: [], town: true });
       l.next += e.every * DAY;
+    } else if (e.kind === 'labor' && l.next - t < DAY * 1.5) {
+      if (l.next > t) w.will.parties.push({ id: ++w.will.count, host: l.by, text: l.title, place: 'farm', at: l.next, seq: l.seq, yes: adults(w).filter((p) => ageOf(w, p.id) < 80).map((p) => p.id), no: [], town: true, labor: true });
+      l.next += 7 * DAY;
+    } else if (e.kind === 'word' && t - l.at > WORD_LIFE) {
+      k.list = k.list.filter((x) => x !== l); k.past = [...k.past, { title: l.title, how: 'repealed' as const, at: t }].slice(-12);
+      log(c, 'repealed', 'town', 'plaza', l.title, '말로만 한 약속이라 두 달이 지나 흐지부지됨', { cause: l.seq, data: { faded: true, terms: terms(e), kind: 'word' } });
     } else if (e.kind === 'thing' && m.till.town >= e.cost) {
       m.till.town -= e.cost; m.flow.out += e.cost; k.list = k.list.filter((x) => x !== l);
       k.things.push({ title: l.title, place: e.place, at: t, by: l.by, seq: log(c, 'erected', l.by, e.place, l.title, l.why, { cause: l.seq, data: { cost: e.cost } }) });

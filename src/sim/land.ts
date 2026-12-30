@@ -217,7 +217,7 @@ export const BUILD: Record<string, { name: string; wood: number; work: number; w
 };
 export const PLAN: Record<string, string> = { food: '먹을 것 마련하기', wood: '나무 베기', plant: '나무 심기' };
 const houses = (r: Region): number => r.built.filter((b) => b === 'house').length;
-/** 살 수 있는 사람 수. 처음에는 임시 오두막 두 채 */
+/** 살 수 있는 사람 수. 처음에는 임시 오두막 두 채뿐이고, 집을 짓는 만큼 끝없이 는다 */
 export const rooms = (r: Region): number => 4 + houses(r) * 2;
 export const store = (r: Region): number => 60 + (r.built.includes('store') ? 120 : 0) + r.people.length * 12;
 const crewOf = (w: World, r: Region): Settler[] => r.people.filter((s) => ageOf(w, s.id) >= 15 && ageOf(w, s.id) < 78);
@@ -327,7 +327,7 @@ function council(c: Context, r: Region): void {
   const { w, t } = c, crew = crewOf(w, r).filter((s) => ageOf(w, s.id) >= ADULT), one = crew[Math.floor(roll(w) * crew.length)], s = look(w, r);
   const eat = eats(w, r);
   if (!one || (BUILD[r.plan] && r.work > 0 && r.food > eat * 10)) return; // 짓던 것은 마저 짓되, 먹을 것이 달리면 다시 모인다
-  const days = Math.floor(r.food / Math.max(0.5, eat)), full = r.people.length >= rooms(r), can = Object.keys(BUILD).filter((b) => (b === 'field' ? r.fields < 6 && s.soil > 0.08 : b === 'house' ? houses(r) < 8 : !r.built.includes(b)) && (b !== 'link' || r.built.includes('store')) && (b !== 'store' || r.fields > 0 || s.fish > 0.5));
+  const days = Math.floor(r.food / Math.max(0.5, eat)), full = r.people.length >= rooms(r), can = Object.keys(BUILD).filter((b) => (b === 'field' ? s.soil > 0.08 : b === 'house' || !r.built.includes(b)) && (b !== 'link' || r.built.includes('store')) && (b !== 'store' || r.fields > 0 || s.fish > 0.5));
   const month = monthOf(t), reap = month >= 7 && month <= 11 && days < Math.min(45, (store(r) / Math.max(1, eat)) * 0.85);
   const fallback = days < 8 || r.hungry ? 'food' : !r.built.includes('well') ? 'well' : r.fields * 2 < crew.length * 0.8 && can.includes('field') && month < 10 ? 'field' : reap ? 'food' : r.wood < 12 && r.trees > 20 ? 'wood' : can.includes('store') ? 'store' : full && can.includes('house') ? 'house' : can.includes('link') ? 'link' : r.trees < 25 ? 'plant' : can.includes('shrine') ? 'shrine' : 'food';
   // 한 주 뒤에 몇 일치가 남는지까지 셈해 준다. 무엇을 고를지는 그 사람의 몫이다

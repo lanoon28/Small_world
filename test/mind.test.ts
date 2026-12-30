@@ -43,7 +43,7 @@ test('모델이 아무렇게나 답해도 마을은 무너지지 않는다', () 
   events.forEach((e, i) => { assert.equal(e.seq, i + 1); if (e.cause !== null) assert.ok(e.cause > 0 && e.cause < e.seq); });
   // 다툰 채 한 사람이 마을을 떠나면 그 일은 화해 없이 끝난다
   const went = new Set(events.filter((e) => ['left', 'settled', 'passed'].includes(e.type)).map((e) => e.actor)), stayed = (e: WorldEvent) => !went.has(e.actor) && !went.has(e.other!);
-  assert.equal(events.filter((e) => e.type === 'quarrel' && stayed(e)).length, events.filter((e) => e.type === 'makeup' && stayed(e)).length + Object.keys(w.rifts).filter((k) => !k.split('|').some((x) => went.has(x))).length);
+  assert.equal(events.filter((e) => e.type === 'quarrel' && stayed(e)).length, events.filter((e) => e.type === 'makeup' && stayed(e) && events[e.cause! - 1]!.type !== 'choice').length + Object.keys(w.rifts).filter((k) => !k.split('|').some((x) => went.has(x))).length);
   assert.ok(w.questions.length < 40, '지난 질문은 치운다');
 });
 

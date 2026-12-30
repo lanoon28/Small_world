@@ -259,7 +259,7 @@ export function settle(c: Context): void {
   if (w.town.poll && !w.questions.some((q) => q.kind === 'vote' && !q.done)) closePoll(c);
 }
 
-const WILL = new Set<Question['kind']>(['aim', 'invite', 'repay', 'rumor']);
+const WILL = new Set<Question['kind']>(['aim', 'invite', 'repay', 'rumor', 'chill', 'olive', 'spend']);
 const LAND = new Set<Question['kind']>(['explore', 'christen', 'settle', 'council']);
 const KIN = new Set<Question['kind']>(['love', 'accept', 'marry', 'wed', 'part', 'child', 'name', 'path', 'retire', 'nurse', 'ward']);
 function resolve(c: Context, q: Question): void {

@@ -22,7 +22,7 @@ const body = (s: Sheet): string[] => Array.from({ length: s.w * s.h }, (_, k) =>
 const lands: { seed: string; x: number; y: number; name: string; kind: Kind; livable: boolean; wood: number; place: Place }[] = [];
 for (const seed of ['a', 'b', 'c']) for (let x = -4; x <= 4; x++) for (let y = -4; y <= 4; y++) if (x || y) { const s = survey(seed, x, y), g = sheet(seed, x, y); lands.push({ seed, x, y, name: `${seed} ${x},${y} ${s.kind}`, kind: s.kind, livable: s.livable, wood: Math.round(s.wood * 100), place: lay(body(g), g.w, g.h) }); }
 const around = (seed: string, r = 1) => { const out: (Sheet & { id: string })[] = []; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) out.push({ ...sheet(seed, x, y), id: x || y ? `r${x},${y}` : 'home' }); return out; };
-// 규칙이 허락하는 가장 큰 마을: 밭 여섯, 집 여덟, 나머지는 하나씩
+// 스무 명이 사는 마을: 밭 여섯, 집 여덟, 나머지는 하나씩. 더 커지면 땅이 허락하는 만큼만 그린다
 const FULL = ['well', 'store', 'link', 'shrine', ...Array<string>(6).fill('field'), ...Array<string>(8).fill('house')];
 const people = [{ id: 'hina', age: 24 }, { id: 'n3', age: 40 }, { id: 'n9', age: 9 }, { id: 'n12', age: 2 }];
 const region = (more: object) => ({ first: { by: 'hina', at: 0 }, built: [], names: [], people, need: 0, work: 0, making: 'food', ...more });
@@ -32,7 +32,7 @@ test('여섯 갈래의 땅이 모두 열린다', () => {
   for (const { name, place } of lands) { assert.equal(place.land.length, place.W * place.H, name); assert.ok(place.land.every((k) => 'dsagfhprk'.includes(k)), name); }
   assert.ok(isRegion('r1,-1') && isRegion('r-3,0') && !isRegion('records') && !isRegion('r12') && !isRegion('beach'));
 });
-test('살 수 있는 곳이면 가장 큰 마을도 겹치지 않고 다 들어선다', () => {
+test('살 수 있는 곳이면 스무 명이 사는 마을도 겹치지 않고 다 들어선다', () => {
   const short: string[] = [];
   for (const { name, place, livable } of lands.filter((l) => l.livable)) {
     assert.ok(livable && place.heart, name);

@@ -8,6 +8,7 @@ import type { World } from './types.ts';
 export type Folk = Resident & { nature: string; voice: string };
 
 export const NAMES = ['서준', '하준', '지호', '서윤', '하윤', '민서', '지안', '유진', '서진', '예린', '다온', '라온', '하람', '한솔', '은솔', '새론', '다솜', '예솔', '해솔', '지민', '수빈', '채원', '예은', '하은', '시은', '가은', '소율', '지율', '하율', '윤서', '연우', '시우', '은우', '건우', '선우', '정우', '현우', '준우', '지훈', '도윤', '시윤', '주원', '우진', '승현', '태윤', '민준', '예준', '준혁', '성민', '태민', '유준', '이안', '로운', '다인', '아인', '채은', '수민', '예나', '세아', '지유'];
+const HEAD = [...'가건경규나다도동라미민보상서선성세소수승시아안연영예용우원유윤은재정종주준지진찬채태하한해현혜호희'], TAIL = [...'경규민빈서석선섭성수숙아안연영우원윤은인재정주진찬철춘필하현형호환훈희'];
 /** 부모에게 없던 성격이 나타날 때 */
 const QUIRKS = ['무엇이든 숫자를 센다.', '길고양이처럼 느닷없이 사라졌다 나타난다.', '한번 시작한 일은 밤을 새워서라도 끝낸다.', '남의 거짓말을 금방 알아챈다.', '웃음소리가 커서 멀리서도 안다.', '무서운 이야기를 좋아하면서 혼자 못 잔다.', '지는 해를 보면 꼭 멈춰 선다.', '물건을 잘 잃어버리지만 태평하다.', '모르는 사람에게도 먼저 인사한다.', '속상한 일은 바다에 가서 푼다.', '새것보다 고친 것을 좋아한다.', '언젠가 먼 곳에 가 보고 싶어 한다.'];
 const VOICES = ['느긋하고 엉뚱하다', '또박또박 말한다', '말끝을 길게 끈다', '작은 소리로 빠르게 말한다', '묻는 말에 꼭 되묻는다', '혼잣말처럼 말한다'];
@@ -26,6 +27,8 @@ export function freeNames(w: World, n: number): string[] {
   const living = new Set([...w.people, ...w.land.found.flatMap((r) => r.people)].map((p) => (w.kin.folk[p.id] ?? byId[p.id]!).name)), fresh = NAMES.filter((x) => !used.has(x));
   // 이름이 다 떨어지면 세상을 떠난 사람의 이름을 다시 쓴다
   const pool = fresh.length >= n ? fresh : [...fresh, ...NAMES.filter((x) => used.has(x) && !living.has(x))];
+  // 그마저 모자라면 새 이름을 짓는다
+  if (pool.length < n) pool.push(...HEAD.flatMap((a) => TAIL.map((b) => a + b)).filter((x) => !living.has(x) && !NAMES.includes(x)));
   return Array.from({ length: Math.min(n, pool.length) }, () => pool.splice(Math.floor(roll() * pool.length), 1)[0]!);
 }
 

@@ -4,6 +4,7 @@ import { guestInput, YOU, type GuestInput } from './guest.ts';
 import { refuseCustom, refuseMotion, type Custom, type Motion } from './laws.ts';
 import { self } from './roles.ts';
 import { applyPact, refusePlan, type Pact, type Plan } from './will.ts';
+import { chilled, warmed } from './ties.ts';
 import { bondKey, log, now, type Context, type World, type WorldEvent } from './types.ts';
 
 export type Mood = 'warm' | 'plain' | 'cold' | 'quarrel' | 'makeup';
@@ -50,13 +51,13 @@ function feel(c: Context, input: Extract<Input, { kind: 'feel' }>): boolean {
   const lower = (by: number) => { w.bonds[key] = Math.max(0, Math.round((bond - by) * 10) / 10); };
   switch (input.mood) {
     case 'plain': return false;
-    case 'warm': w.bonds[key] = closer(bond, 2); return true;
-    case 'cold': lower(4); return true;
+    case 'warm': w.bonds[key] = closer(bond, 2); warmed(w, input.a, input.b); return true;
+    case 'cold': lower(4); if (!rift) chilled(w, input.a, input.b, input.reason, c.t); return true;
     case 'quarrel': {
       if (rift) return false;
       lower(12);
       const seq = log(c, 'quarrel', input.a, input.place, '말다툼', input.reason, { other: input.b, cause: input.cause, data: { bond: w.bonds[key]! } });
-      w.rifts[key] = { seq, at: c.t };
+      w.rifts[key] = { seq, at: c.t }; delete w.will.chill[key];
       return true;
     }
     case 'makeup':

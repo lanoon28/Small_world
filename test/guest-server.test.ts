@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { weekday } from '../src/sim/time.ts';
 import { Store } from '../src/store.ts';
 import { kill, ready, start } from './server-process.ts';
 
@@ -27,7 +28,7 @@ const raw = (headers: Record<string, string>, body: string, method = 'POST') => 
 const post = async (b: unknown) => { const r = await fetch(`${base}/api/guest`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); return { code: r.status, ...(await r.json() as { why?: string; seq?: number; heard?: boolean }) }; };
 
 test('서버: 다른 사이트의 요청은 막고, 말을 걸면 대답이 기록되고, 음원은 폴더 안의 것만 내준다', { timeout: 90000 }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'aonami-')), db = join(dir, 'g.db'), noon = Math.floor((Date.now() / 1000 + 32400) / 86400) * 86400 - 32400 + 12.5 * 3600;
+  const dir = mkdtempSync(join(tmpdir(), 'aonami-')), db = join(dir, 'g.db'), today = Math.floor((Date.now() / 1000 + 32400) / 86400), noon = (today - (weekday(today) === 3 ? 1 : 0)) * 86400 - 32400 + 12.5 * 3600; // 수아가 쉬는 수요일은 피한다
   mkdirSync(join(dir, 'music')); writeFileSync(join(dir, 'music', '파도 소리.mp3'), '0123456789'); writeFileSync(join(dir, 'music', 'note.txt'), 'x'); writeFileSync(join(dir, 'secret.mp3'), 'x');
   const p = await start({ AONAMI_DB: db, AONAMI_SEED: 'guest', AONAMI_EPOCH: String(noon - 3 * 86400), AONAMI_SHIFT_SEC: String(Math.floor(noon - Date.now() / 1000)), AONAMI_SPEED: '20', AONAMI_TICK_MS: '200', PORT: String(PORT), AONAMI_MODEL: 'fake', OLLAMA_URL: `http://127.0.0.1:${(fake.address() as AddressInfo).port}` });
   await ready(p);

@@ -37,7 +37,7 @@ export type Question = {
   id: number; who: string; kind: 'clash' | 'tired' | 'dayoff' | 'price' | 'hours' | 'rescue' | 'vote' | 'side' | 'help' | 'leave'
     | 'love' | 'accept' | 'marry' | 'wed' | 'part' | 'child' | 'name' | 'path' | 'retire' | 'nurse' | 'ward'
     | 'explore' | 'christen' | 'settle' | 'council'
-    | 'aim' | 'invite' | 'repay' | 'rumor'
+    | 'aim' | 'invite' | 'repay' | 'rumor' | 'chill' | 'olive' | 'spend'
     | 'motion' | 'assent' | 'custom'
     | 'guard' | 'sow' | 'table' | 'bucket' | 'lodge' | 'covet' | 'plea' | 'grudge' | 'truce';
   /** 같은 갈림길을 두 번 묻지 않기 위한 번호(약속 번호나 날짜) */
@@ -136,7 +136,7 @@ export type EventType =
     | 'explored' | 'found' | 'named' | 'settled' | 'council' | 'raised' | 'wrecked' | 'hunger' | 'joined' | 'shipment' | 'letter' | 'deserted' | 'returned' | 'flood'
   | 'sick' | 'healed' | 'passed' | 'mourn' | 'funeral' | 'pension'
   // 스스로 세운 목표와 말이 만든 일
-  | 'aimed' | 'achieved' | 'dropped' | 'gathering' | 'teamed' | 'lent' | 'repaid' | 'delayed' | 'dodged' | 'rumor' | 'cleared'
+  | 'aimed' | 'achieved' | 'dropped' | 'gathering' | 'teamed' | 'lent' | 'repaid' | 'delayed' | 'dodged' | 'rumor' | 'cleared' | 'spent' | 'stall' | 'labor'
   // 주민이 만든 규칙과 풍습
   | 'proposed' | 'lawed' | 'rejected' | 'repealed' | 'taxed' | 'doled' | 'fined' | 'erected' | 'custom'
   // 큰 시련과 그것을 버티는 일

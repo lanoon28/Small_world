@@ -28,7 +28,7 @@ export type Market = {
   /** 하루 동안의 셈 */
   today: { sold: number; eaten: number; picked: number; imported: number; open: Record<Shop, number>; guests: Record<Shop, number> };
   /** 요즘 자라지 못한 양을 까닭별로 */
-  lost: { rabbit: number; dry: number; cold: number };
+  lost: { rabbit: number; dry: number; cold: number; blight?: number };
   menu: Record<Shop, number>;
   /** 근무를 줄인 정도 0~2와 마지막으로 바꾼 시각, 그 사건 */
   cut: Record<Shop, { level: number; at: number; seq: number }>;
@@ -170,7 +170,7 @@ export function dailyMarket(c: Context): void {
   m.crop = m.crop.map((g) => Math.min(1000, Math.round(g + grow * care)));
   if (w.town.built.garden) m.garden = m.garden.map((g) => Math.min(1000, Math.round(g + grow)));
   const fade = (old: number, add: number) => Math.round(old * 0.92 + add);
-  m.lost = { rabbit: fade(m.lost.rabbit, day.eaten), dry: fade(m.lost.dry, warm * (1 - damp) * m.crop.length), cold: fade(m.lost.cold, (best - warm) * m.crop.length) };
+  m.lost = { rabbit: fade(m.lost.rabbit, day.eaten), dry: fade(m.lost.dry, warm * (1 - damp) * m.crop.length), cold: fade(m.lost.cold, (best - warm) * m.crop.length), blight: fade(m.lost.blight ?? 0, warm * damp * (1 - harm(w)) * m.crop.length) };
   // 창고: 조금씩 시들고, 넘치면 기차로 내다 판다
   for (const key of ['farm', 'garden'] as const) m.stock[key] = tenth(m.stock[key] * 0.98);
   m.demand = tenth(m.demand * 0.85 + day.sold * 0.15);
@@ -217,8 +217,9 @@ function priceNews(c: Context): void {
   if (Math.abs(change) < 0.2) return;
   let reason: string, cause: number | undefined;
   if (change > 0) {
-    const { rabbit, dry, cold } = m.lost;
-    if (rabbit >= dry && rabbit >= cold * 0.6) { reason = '토끼가 밭을 뜯어 수확이 줄어서'; cause = m.marks.damage; }
+    const { rabbit, dry, cold, blight = 0 } = m.lost, ill = c.w.woe?.blight;
+    if (blight > 0 && blight >= rabbit && blight >= dry && blight >= cold * 0.6) { reason = ill ? `밭에 ${josa.i(ill.name)} 들어 작물이 자라지 못해서` : '밭의 병이 막 걷혀 거둘 것이 아직 없어서'; cause = ill?.seq; }
+    else if (rabbit >= dry && rabbit >= cold * 0.6) { reason = '토끼가 밭을 뜯어 수확이 줄어서'; cause = m.marks.damage; }
     else if (dry > cold * 0.6) { reason = c.w.eco.dry ? '가물어 작물이 더디게 자라서' : '땅이 말라 작물이 더디게 자라서'; cause = m.marks.drought; }
     else { reason = '추워서 작물이 더디게 자라서'; cause = c.w.weather.seq || undefined; }
   } else { reason = '창고에 채소가 넉넉해서'; cause = m.marks.harvest; }

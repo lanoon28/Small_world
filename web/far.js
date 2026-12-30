@@ -9,7 +9,9 @@ const AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const FORM = { hut: [1, 1, 3], well: [1, 1, 2], store: [2, 2, 3], house: [2, 1, 4], field: [3, 3, 6], shrine: [1, 1, 9], link: [1, 1, 4] };
 /** 땅이 좁을 때 차례로 줄여 보는 크기 */
 const SMALL = { field: [[2, 2], [2, 1], [1, 1]], house: [[1, 1]], store: [[2, 1], [1, 1]] };
-const ORDER = ['hut', 'hut', 'well', 'store', 'field', 'house', 'house', 'field', 'link', 'shrine', 'house', 'house', 'field', 'house', 'house', 'field', 'house', 'house', 'field', 'field'];
+const ORDER = ['hut', 'hut', 'well', 'store', 'field', 'house', 'house', 'field', 'link', 'shrine', 'house', 'house', 'field', 'house', 'house', 'field', 'house', 'house', 'field', 'field',
+  // 인구에 한도가 없으니 땅이 허락하는 만큼 더 들어선다. 앞의 자리는 바뀌지 않는다
+  'house', 'house', 'field', 'house', 'house', 'field', 'house', 'house', 'field', 'house', 'house', 'field', 'house', 'house', 'field'];
 
 /** 지역 하나의 터: 땅, 마을의 한가운데, 지을 자리, 일하는 자리. 같은 땅이면 언제나 같다 */
 export function lay(land, W, H) {

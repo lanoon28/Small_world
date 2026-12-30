@@ -43,7 +43,6 @@ export const createKin = (): Kin => ({ count: 0, folk: {}, born: {}, home: {}, p
 /** 마을에 온 사람의 생일을 정한다 */
 export function setAge(w: World, id: string): void { w.kin.born[id] = Math.round(now(w) - (info(w, id).age + random({}, w.seed, `birthday:${id}`)) * YEAR); }
 
-const CROWDED = 40;
 const roll = (w: World): number => random(w.rng, w.seed, 'kin');
 const find = (w: World, id: string): Person | undefined => w.people.find((p) => p.id === id);
 const nm = (w: World, id: string): string => info(w, id).name;
@@ -132,7 +131,7 @@ function couple(c: Context, key: string): void {
     return;
   }
   const kids = childrenOf(w, one).filter((x) => k.parents[x]!.includes(other)), young = pair.every((x) => ageOf(w, x) >= 20 && ageOf(w, x) <= 43);
-  if (young && t - love.wed > 20 * DAY && kids.filter((x) => !grown(w, x)).length < 3 && kids.every((x) => ageOf(w, x) >= 2) && !k.due.some((d) => d.a === one || d.b === one) && both >= 80000 && w.people.length < CROWDED && cool(c, `child:${key}`, 20)) askChild(c, one, other, 1);
+  if (young && t - love.wed > 20 * DAY && kids.filter((x) => !grown(w, x)).length < 3 && kids.every((x) => ageOf(w, x) >= 2) && !k.due.some((d) => d.a === one || d.b === one) && both >= 80000 && cool(c, `child:${key}`, 20)) askChild(c, one, other, 1);
 }
 function askChild(c: Context, one: string, other: string, turn: number): void {
   const { w, t } = c, name = nm(w, other), kids = childrenOf(w, one), money = find(w, one)!.money + find(w, other)!.money, want = random({}, w.seed, `kids:${one}`), wed = Math.floor((t - loveOf(w, one)!.love.wed!) / DAY);

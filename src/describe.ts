@@ -148,7 +148,10 @@ export function describe(e: WorldEvent): string {
     case 'proposed': return `${josa.i(who)} ${d.repeal ? '규칙을 없애자고 함' : '안건을 냄'}. ${e.activity}`;
     case 'lawed': return `새 규칙이 정해짐. ${e.activity}. ${d.terms}`;
     case 'rejected': return `안건이 부결됨. ${e.activity}${d.repeal ? ' 없애기' : ''}`;
-    case 'repealed': return `규칙이 없어짐. ${e.activity}`;
+    case 'repealed': return d.faded ? `약속이 흐지부지됨. ${e.activity}` : `규칙이 없어짐. ${e.activity}`;
+    case 'labor': return `밭 울력, ${d.n}명이 나와 함께 일함`;
+    case 'spent': return `${who}, ${e.activity}. ${won(Number(d.cost))} 씀`;
+    case 'stall': return Number(d.n) ? `${who}의 좌판, ${josa.eul(e.activity)} ${d.n}명이 사 감. ${won(Number(d.income))} 남음` : `${who}의 좌판, 아무도 사 가지 않음`;
     case 'taxed': return `${e.activity}, 마을 금고로 ${won(Number(d.income))} 걷힘`;
     case 'doled': return Number(d.n) ? `${e.activity}, ${d.n}명에게 모두 ${won(Number(d.given))} 나눔` : `${e.activity}, 금고가 비어 나누지 못함`;
     case 'fined': return `${who}, ‘${e.activity}’ 규칙을 어김${d.fine ? `. 벌금 ${won(Number(d.fine))}` : ''}`;

@@ -379,10 +379,12 @@ function rabbits(c: Context, eco: Eco, all: Animal[], foxes: Animal[], dead: Map
 }
 
 // ── 여우 ──
+/** 토끼가 몸을 숨길 굴의 수 */
+const BURROWS = 50;
 function foxes(c: Context, eco: Eco, all: Animal[], prey: Animal[], dead: Map<string, string>, born: Animal[]): void {
   const { w, t } = c, roll = dice(w), temp = w.weather.temp;
-  // 토끼가 드물면 굴과 덤불이 넉넉해 눈에 덜 띈다
-  const hidden = (prey.length * prey.length) / (prey.length * prey.length + 5600);
+  // 굴이 모자라 밖에 나와 있는 토끼만 눈에 띈다. 토끼가 드물면 굴과 덤불이 넉넉하다
+  const out = Math.max(0, prey.length - BURROWS), hidden = (out * out) / (out * out + 5600);
   for (const a of all) {
     if (age(a, t) > span(a)) { dead.set(a.id, '늙음'); continue; }
     const g = a.g, sight = 4 + 7 * g[G.sight]!;
@@ -403,12 +405,12 @@ function foxes(c: Context, eco: Eco, all: Animal[], prey: Animal[], dead: Map<st
         if (roll() < Math.max(0.03, Math.min(0.9, chance))) { dead.set(target.id, `여우에게 잡힘|${a.id}`); a.e = Math.min(full(a), a.e + 0.42 + 0.25 * q[G.size]!); }
         else if (roll() < 0.03 * g[G.bold]!) a.e -= 0.12; // 무리하게 덤비다 다침
       } else wander(a, 3 + Math.round(3 * g[G.speed]!), roll);
-      if (roll() < 0.3) a.e += 0.012 * Math.min(1, 4 / all.length); // 들쥐와 열매
+      if (roll() < 0.3) a.e += 0.02 * Math.min(1, 4 / all.length); // 들쥐와 열매
     } else wander(a, 1, roll);
     a.e = round(a.e - upkeep(a, 0.0078, temp));
     if (a.e <= 0) { dead.set(a.id, '굶주림'); continue; }
     const rivals = all.reduce((n, f) => n + (far(a.x, a.y, f.x, f.y) <= 10 ? 1 : 0), 0);
-    if ((rivals <= 3 && all.length * 13 < prey.length) || a.due) breed(c, a, all, dead, born, { ready: 0.68, days: 6, most: 2, cost: 0.12, reach: 18, rest: 8 });
+    if ((rivals <= 3 && all.length * 25 < prey.length) || a.due) breed(c, a, all, dead, born, { ready: 0.68, days: 6, most: 2, cost: 0.12, reach: 18, rest: 8 });
   }
 }
 
